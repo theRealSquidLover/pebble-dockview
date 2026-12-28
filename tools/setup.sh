@@ -25,10 +25,13 @@ if [ -e "$sdk" ]; then
   exit 1
 fi
 
-# PyQRCode is only published as source, so it is the one package built here.
+# PyQRCode is only published as source, so it is the one package built here,
+# with the setuptools pinned in build-constraints.txt.
 uv venv --python 3.13 "$root/.venv"
 uv pip install --python "$root/.venv/bin/python" --require-hashes \
-  --only-binary :all: --no-binary pyqrcode -r "$root/tools/requirements.txt"
+  --only-binary :all: --no-binary pyqrcode \
+  --build-constraints "$root/tools/build-constraints.txt" \
+  -r "$root/tools/requirements.txt"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
