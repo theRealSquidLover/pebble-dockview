@@ -3,7 +3,7 @@
 #include <pebble.h>
 
 // Settings arriving from the phone's settings page. A value is -1 if not sent.
-typedef void (*PhoneSettingsHandler)(int font, int return_minutes);
+typedef void (*PhoneSettingsHandler)(int font, int return_minutes, int light_mode);
 
 void phone_confirm_reset(void);
 

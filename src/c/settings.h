@@ -7,6 +7,9 @@
 
 TimeFont settings_font(void);
 
-// Both ignore values that src/js/pebble-js-app.js doesn't offer.
+bool settings_light_mode(void);
+
+// Setters ignore values that src/js/pebble-js-app.js doesn't offer.
+void settings_set_light_mode(int enabled);
 void settings_set_font(int font);
 void settings_set_return_minutes(int minutes);

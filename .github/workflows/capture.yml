@@ -67,6 +67,7 @@ jobs:
           from pathlib import Path
           layout = sys.argv[1]
           s = Path('/tmp/source.c').read_text()
+          s = s.replace("  s_window = window_create();", "  settings_set_light_mode(1);\n  s_window = window_create();")
           s = s.replace('  update_text();', '''
             s_orientation = %s;
             s_worker_missing = false;

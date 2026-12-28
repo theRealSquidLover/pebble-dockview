@@ -4,9 +4,13 @@ A charging clock for the Pebble Time 2 (`emery`) and Pebble Round 2 (`gabbro`),
 in the spirit of iPhone StandBy. Put the watch on its charger and a full-screen clock with the charge
 level and time until full opens; take it off and the clock closes.
 
-![DockView with the watch on its side](screenshot-sideways.png)
-![DockView with the watch upright](screenshot.png)
-![DockView on a Pebble Round 2](screenshot-round.png)
+<p align="center">
+  <img align="middle" src="screenshot-sideways.png" alt="Time 2 sideways at 85% with about 35 minutes left">
+  <img align="middle" src="screenshot.png" alt="Time 2 upright at 85% with about 35 minutes left">
+  <img align="middle" src="screenshot-round.png" alt="Round 2 at 61% while DockView learns its charging speed">
+</p>
+
+*DockView 0.1.1 on the Time 2 and Round 2 emulators, using sample charging data.*
 
 ## How it works
 
@@ -23,6 +27,12 @@ level and time until full opens; take it off and the clock closes.
 
 ### Settings on the phone
 
+In the Pebble app, open DockView settings, turn on **Light mode** under
+**Watch display**, then tap **Save**. The clock uses black digits on white
+with dark green charging details. The watch remembers the choice across
+charging sessions. Turn it off to restore the default dark display.
+Both modes use the watch’s existing backlight settings.
+
 The watch shows “Auto-start off” if its worker isn't running after startup.
 Reopen DockView and allow the worker if prompted. Phone settings also report
 worker status when connected. If the watch takes longer than 1.5 seconds to
@@ -31,7 +41,7 @@ changed fields. If readback cannot confirm a save, reopen with DockView running
 and check the values before retrying.
 
 
-DockView's settings page in the Pebble phone app has the clock font (Block, Mono
+DockView's settings page in the Pebble phone app has the display mode, clock font (Block, Mono
 or Serif) and the return time. `src/js/pebble-js-app.js` builds the page and
 loads nothing from the internet. The settings live on the watch; the phone asks
 for them before showing the page.
