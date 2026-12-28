@@ -1,6 +1,9 @@
 #include <pebble.h>
 
 #include "../../common/charge_model.h"
+#include "big_digits.h"
+#include "orientation.h"
+#include "rotated.h"
 
 // Full-screen clock shown while the watch charges.
 
@@ -12,6 +15,14 @@ static Layer *s_canvas;
 static BatteryChargeState s_battery;
 static bool s_auto_launched;
 static ChargeModel s_model;
+static Orientation s_orientation;
+
+static struct {
+  char time[8];
+  char date[24];
+  char battery[24];
+  char estimate[32];
+} s_text;
 
 static void load_model(void) {
   if (persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)) != sizeof(s_model) ||
@@ -61,51 +72,78 @@ static void format_estimate(char *text, size_t size, time_t now) {
   }
 }
 
-static void canvas_update(Layer *layer, GContext *ctx) {
-  const GRect bounds = layer_get_bounds(layer);
-  const int16_t w = bounds.size.w;
-  const int16_t mid = bounds.size.h / 2;
-
+static void update_text(void) {
   const time_t now = time(NULL);
   const struct tm *t = localtime(&now);
-  char time_text[8];
-  char date_text[24];
-  char battery_text[24];
-  char estimate_text[32];
-  strftime(time_text, sizeof(time_text), clock_is_24h_style() ? "%H:%M" : "%I:%M", t);
-  strftime(date_text, sizeof(date_text), "%A %e %b", t);
-  const char *time_shown =
-      (!clock_is_24h_style() && time_text[0] == '0') ? time_text + 1 : time_text;
-
+  strftime(s_text.time, sizeof(s_text.time), clock_is_24h_style() ? "%H:%M" : "%I:%M", t);
+  if (!clock_is_24h_style() && s_text.time[0] == '0') {
+    memmove(s_text.time, s_text.time + 1, strlen(s_text.time));
+  }
+  strftime(s_text.date, sizeof(s_text.date), "%A %e %b", t);
   const char *status = !s_battery.is_plugged ? "On battery"
                        : s_battery.is_charging ? "Charging"
                                                : "Charged";
-  snprintf(battery_text, sizeof(battery_text), "%s %d%%", status, s_battery.charge_percent);
+  snprintf(s_text.battery, sizeof(s_text.battery), "%s %d%%", status, s_battery.charge_percent);
+  format_estimate(s_text.estimate, sizeof(s_text.estimate), now);
+}
 
-  format_estimate(estimate_text, sizeof(estimate_text), now);
-
-  const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
-
-  graphics_context_set_text_color(ctx, GColorLightGray);
-  draw_centered(ctx, date_text, FONT_KEY_GOTHIC_24_BOLD, GRect(0, mid - 92, w, 30));
-
-  graphics_context_set_text_color(ctx, GColorWhite);
-  draw_centered(ctx, time_shown, FONT_KEY_LECO_60_NUMBERS_AM_PM, GRect(0, mid - 56, w, 66));
-
-  const GRect bar = GRect(BAR_MARGIN, mid + 30, w - 2 * BAR_MARGIN, BAR_HEIGHT);
+static void draw_bar(GContext *ctx, GRect bar, GColor accent) {
   graphics_context_set_fill_color(ctx, GColorDarkGray);
   graphics_fill_rect(ctx, bar, BAR_HEIGHT / 2, GCornersAll);
+  bar.size.w = bar.size.w * s_battery.charge_percent / 100;
   graphics_context_set_fill_color(ctx, accent);
-  graphics_fill_rect(ctx,
-                     GRect(bar.origin.x, bar.origin.y,
-                           bar.size.w * s_battery.charge_percent / 100, BAR_HEIGHT),
-                     BAR_HEIGHT / 2, GCornersAll);
+  graphics_fill_rect(ctx, bar, BAR_HEIGHT / 2, GCornersAll);
+}
 
-  graphics_context_set_text_color(ctx, accent);
-  draw_centered(ctx, battery_text, FONT_KEY_GOTHIC_24, GRect(0, mid + 42, w, 30));
+static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
+  const int16_t x = -offset_x;
+  const int16_t w = size.w;
+  const int16_t mid = size.h / 2;
+  const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
 
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_rect(ctx, GRect(x, 0, w, size.h), 0, GCornerNone);
+
+  if (w > size.h) {
+    graphics_context_set_fill_color(ctx, GColorWhite);
+    big_digits_draw(ctx, s_text.time, GRect(x, 12, w, 104));
+    graphics_context_set_text_color(ctx, GColorLightGray);
+    draw_centered(ctx, s_text.date, FONT_KEY_GOTHIC_24_BOLD, GRect(x, 118, w, 30));
+    draw_bar(ctx, GRect(x + BAR_MARGIN, 153, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
+    char line[48];
+    if (s_text.estimate[0]) {
+      snprintf(line, sizeof(line), "%d%%  %s", s_battery.charge_percent, s_text.estimate);
+    } else {
+      snprintf(line, sizeof(line), "%s", s_text.battery);
+    }
+    graphics_context_set_text_color(ctx, accent);
+    draw_centered(ctx, line, FONT_KEY_GOTHIC_24_BOLD, GRect(x, 163, w, 30));
+    return;
+  }
+
+  graphics_context_set_text_color(ctx, GColorLightGray);
+  draw_centered(ctx, s_text.date, FONT_KEY_GOTHIC_24_BOLD, GRect(x, mid - 92, w, 30));
   graphics_context_set_text_color(ctx, GColorWhite);
-  draw_centered(ctx, estimate_text, FONT_KEY_GOTHIC_24_BOLD, GRect(0, mid + 68, w, 30));
+  draw_centered(ctx, s_text.time, FONT_KEY_LECO_60_NUMBERS_AM_PM, GRect(x, mid - 56, w, 66));
+  draw_bar(ctx, GRect(x + BAR_MARGIN, mid + 30, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
+  graphics_context_set_text_color(ctx, accent);
+  draw_centered(ctx, s_text.battery, FONT_KEY_GOTHIC_24, GRect(x, mid + 42, w, 30));
+  graphics_context_set_text_color(ctx, GColorWhite);
+  draw_centered(ctx, s_text.estimate, FONT_KEY_GOTHIC_24_BOLD, GRect(x, mid + 68, w, 30));
+}
+
+static void canvas_update(Layer *layer, GContext *ctx) {
+  const GSize screen = layer_get_bounds(layer).size;
+  update_text();
+  if (!rotated_draw(ctx, screen, s_orientation, draw_scene)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "app: could not turn the clock");
+    draw_scene(ctx, screen, 0);
+  }
+}
+
+static void orientation_handler(Orientation orientation) {
+  s_orientation = orientation;
+  layer_mark_dirty(s_canvas);
 }
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
@@ -162,7 +200,9 @@ int main(void) {
     .load = window_load,
     .unload = window_unload,
   });
-  window_stack_push(s_window, true);
+  s_orientation = orientation_subscribe(orientation_handler);
+  // Not animated: rotated_draw() needs the window at its final position.
+  window_stack_push(s_window, false);
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   battery_state_service_subscribe(battery_handler);
@@ -171,6 +211,7 @@ int main(void) {
 
   app_event_loop();
 
+  orientation_unsubscribe();
   app_worker_message_unsubscribe();
   app_focus_service_unsubscribe();
   battery_state_service_unsubscribe();

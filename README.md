@@ -4,7 +4,8 @@ A charging clock for the Pebble Time 2 (`emery`), in the spirit of iPhone
 StandBy. Put the watch on its charger and a full-screen clock with the charge
 level and time until full opens; take it off and the clock closes.
 
-![DockView while charging](screenshot.png)
+![DockView with the watch on its side](screenshot-sideways.png)
+![DockView with the watch upright](screenshot.png)
 
 ## How it works
 
@@ -16,6 +17,16 @@ level and time until full opens; take it off and the clock closes.
 - Back closes the clock, and it stays closed until the next time you dock.
 
 - `common/charge_model.c` estimates the time until full, and is built into both.
+
+### Turning with the watch
+
+The clock turns so that it reads upright however the watch is docked, and uses
+much larger digits when the watch is on its side. `src/c/orientation.c` works
+out which edge is up from gravity. Lying flat gives no direction, so the clock
+keeps the way it was last turned.
+
+Pebble has no sideways drawing for apps, so `src/c/rotated.c` draws the scene
+normally, copies it out of the frame buffer and writes it back turned.
 
 ### Time until full
 
@@ -42,9 +53,9 @@ charging speeds survive a restart. The worker did not start again by itself
 after an emulator restart until DockView was opened; a real watch may differ.
 
 Not checked, because it needs a real watch: how close the estimate is on a real
-charge, and the system pop-up. PebbleOS shows its own "Charging"
-pop-up on plug-in, and the emulator's firmware doesn't include it. It may cover
-the clock until dismissed. DockView logs `in_focus=0` when something covers it
+charge, and the system pop-up. PebbleOS briefly shows its own
+"Charging" pop-up on plug-in, and the emulator's firmware doesn't include it. It
+may cover the clock for that moment. DockView logs `in_focus=0` when something covers it
 and `in_focus=1` when it is visible again (`pebble logs`).
 
 ## Build
