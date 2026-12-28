@@ -17,8 +17,8 @@ level and time until full opens; take it off and the clock closes.
   opened it.
 - Back closes the clock. If the watch is still charging and nobody has moved it
   for a while, `worker_src/c/idle_return.c` opens the clock again.
-- Select opens a setting for how long that takes: 1, 2 (the default), 5, 10 or 30
-  minutes, or never. The same setting is on the phone, and the last change wins.
+  The phone sets how long that takes: 1, 2 (the default), 5, 10 or 30 minutes, or
+  never.
 - `common/charge_model.c` estimates the time until full, and is built into both.
 
 ### Settings on the phone
@@ -89,7 +89,7 @@ charging speeds survive a restart. The worker did not start again by itself
 after an emulator restart until DockView was opened; a real watch may differ.
 
 The Round 2 has only been checked in the SDK 4.44 `gabbro` emulator: every font
-in every direction, the settings menu, opening on plug-in and closing on unplug.
+in every direction, the phone settings page, opening on plug-in and closing on unplug.
 
 Checked on a real Time 2: installing opens the clock, and it turns with the watch.
 PebbleOS also shows its own "Charging" pop-up on plug-in, which covers the clock

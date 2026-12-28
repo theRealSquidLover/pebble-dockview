@@ -151,8 +151,8 @@ Pebble.addEventListener('appmessage', function (event) {
 });
 
 Pebble.addEventListener('showConfiguration', function () {
-  // The settings may have changed on the watch, so ask before showing them, but
-  // open anyway if it doesn't answer.
+  // The watch holds the real settings, so ask before showing them, but open
+  // anyway if it doesn't answer.
   var timer;
   openWhenAnswered = function () {
     clearTimeout(timer);
