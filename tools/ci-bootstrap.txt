@@ -1,2 +1,2 @@
 # PyPI Linux x86-64 manylinux2014 wheel
-uv==0.10.9 --hash=sha256:7c9d6deb30edbc22123be75479f99fb476613eaf38a8034c0e98bba24a344179
+uv==0.13.17 --hash=sha256:e7e1c02b0855c86a7c13c35eaf41392b81d94de407e325d34a3e1ab733edfc32

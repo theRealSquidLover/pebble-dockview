@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 #include "charge_model.h"
 
+#include <stddef.h>
 #include <string.h>
 
 // The level jumps when power is connected, because the battery's voltage does.
@@ -13,6 +17,10 @@
 #define MIN_SPEED (20 * 10)
 #define MAX_SPEED (3600 * 10)
 
+// How many stretches in a row must disagree with the learned speed, and agree
+// with each other, before they replace it.
+#define OUTLIERS_TO_RELEARN 3
+
 bool charge_clock_check(uint32_t *last, uint32_t now) {
   // A missed heartbeat is also a reason to discard the current interval.
   const bool valid = !*last || (now >= *last && now - *last <= 90);
@@ -25,6 +33,45 @@ void charge_model_init(ChargeModel *model) {
   model->version = CHARGE_MODEL_VERSION;
 }
 
+void charge_model_restore(ChargeModel *model, int bytes_read) {
+  const int v2_size = offsetof(ChargeModel, outlier);
+  if (bytes_read == v2_size && model->version == 2) {
+    memset((uint8_t *)model + v2_size, 0, sizeof(*model) - v2_size);
+    model->version = CHARGE_MODEL_VERSION;
+  } else if (bytes_read != (int)sizeof(*model) || model->version != CHARGE_MODEL_VERSION) {
+    charge_model_init(model);
+  }
+}
+
+static bool prv_differs(uint32_t a, uint32_t b, uint32_t factor) {
+  return a > factor * b || a * factor < b;
+}
+
+// Returns true if the sample may be averaged into the bucket's speed.
+static bool prv_accept(ChargeModel *model, int bucket, uint32_t sample) {
+  uint16_t *speed = &model->speed[bucket];
+  uint16_t *outlier = &model->outlier[bucket];
+  uint8_t *count = &model->outlier_count[bucket];
+  // A single anomalous reading must not dominate established history.
+  if (!*speed || !prv_differs(sample, *speed, 4)) {
+    *count = 0;
+    return true;
+  }
+  // But the history itself can be the anomaly, or the charger can change.
+  if (*count && !prv_differs(sample, *outlier, 2)) {
+    *outlier = (*outlier + sample) / 2;
+    (*count)++;
+  } else {
+    *outlier = sample;
+    *count = 1;
+  }
+  if (*count >= OUTLIERS_TO_RELEARN) {
+    *speed = *outlier;
+    *count = 0;
+  }
+  return false;
+}
+
 static void prv_learn(ChargeModel *model, uint8_t from, uint8_t to, uint32_t seconds) {
   if (seconds > (uint32_t)(to - from) * (MAX_SPEED / 10)) {
     return;
@@ -33,14 +80,17 @@ static void prv_learn(ChargeModel *model, uint8_t from, uint8_t to, uint32_t sec
   if (sample < MIN_SPEED) {
     return;
   }
-  // Once per percent, so a 10% rise counts for as much as ten 1% rises.
+  bool accepted = false;
   for (uint8_t p = from; p < to; p++) {
-    uint16_t *speed = &model->speed[p / 10];
-    // A single anomalous reading must not dominate established history.
-    if (*speed && (sample > 4u * *speed || sample * 4u < *speed)) {
-      continue;
+    // Outliers count once per stretch, however many percent it covers.
+    if (p == from || p % 10 == 0) {
+      accepted = prv_accept(model, p / 10, sample);
     }
-    *speed = *speed ? (3 * (uint32_t)*speed + sample + 2) / 4 : sample;
+    // Once per percent, so a 10% rise counts for as much as ten 1% rises.
+    if (accepted) {
+      uint16_t *speed = &model->speed[p / 10];
+      *speed = *speed ? (3 * (uint32_t)*speed + sample + 2) / 4 : sample;
+    }
   }
 }
 

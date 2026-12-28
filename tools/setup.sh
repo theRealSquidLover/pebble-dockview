@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 theRealSquidLover
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Installs the pinned Pebble toolchain on x86-64 Linux: pebble-tool 5.5.0 into
 # .venv and SDK 4.44 into ~/.local/share/pebble-sdk. Needs uv and Python 3.13.18.
 #
@@ -9,7 +12,7 @@
 set -euo pipefail
 
 export UV_PYTHON_DOWNLOADS=never
-[[ "$(uv --version)" =~ ^uv[[:space:]]0\.10\.9([[:space:]]|$) ]] || { echo "Requires uv 0.10.9" >&2; exit 1; }
+[[ "$(uv --version)" =~ ^uv[[:space:]]0\.13\.17([[:space:]]|$) ]] || { echo "Requires uv 0.13.17" >&2; exit 1; }
 python_bin=$(command -v python3.13)
 [[ "$("$python_bin" --version)" == "Python 3.13.18" ]] || { echo "Requires Python 3.13.18" >&2; exit 1; }
 
@@ -31,16 +34,26 @@ if [ -e "$sdk" ]; then
   exit 1
 fi
 
+tmp=$(mktemp -d)
+sdk_incomplete=
+cleanup() {
+  rm -rf "$tmp"
+  # Leave nothing half-installed, so that this script can simply be run again.
+  if [ -n "$sdk_incomplete" ]; then
+    rm -rf "$sdk"
+  fi
+}
+trap cleanup EXIT
+
 # PyQRCode is only published as source, so it is the one package built here,
 # with the setuptools pinned in build-constraints.txt.
-uv venv --python "$python_bin" "$root/.venv"
+# --clear replaces what an earlier failed run left.
+uv venv --clear --python "$python_bin" "$root/.venv"
 uv pip install --python "$root/.venv/bin/python" --require-hashes \
   --only-binary :all: --no-binary pyqrcode \
   --build-constraints "$root/tools/build-constraints.txt" \
   -r "$root/tools/requirements.txt"
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
 curl --proto "=https" --proto-redir "=https" -fLSo "$tmp/core.tar.gz" "$url/sdk-core.tar.gz"
 curl --proto "=https" --proto-redir "=https" -fLSo "$tmp/toolchain.tar.gz" "$url/toolchain-linux-x86_64.tar.gz"
 printf '%s  %s\n' "$CORE_SHA256" "$tmp/core.tar.gz" \
@@ -51,6 +64,7 @@ tar xzf "$tmp/core.tar.gz" -C "$tmp/sdk"
 tar xzf "$tmp/toolchain.tar.gz" -C "$tmp/sdk/toolchain" --strip-components=1
 # The build looks for this folder even with no JavaScript to bundle.
 mkdir -p "$tmp/sdk/node_modules/.bin"
+sdk_incomplete=1
 mv "$tmp/sdk" "$sdk"
 uv venv --python "$python_bin" "$sdk/.venv"
 uv pip install --python "$sdk/.venv/bin/python" --require-hashes \
@@ -59,5 +73,6 @@ uv pip install --python "$sdk/.venv/bin/python" --require-hashes \
 # steps. Prepare it before concurrent first-run account lookups can race.
 mkdir -p -m 700 "$persist/oauth_firebase"
 ln -sfn "$sdk" "$persist/SDKs/current"
+sdk_incomplete=
 
 echo "Done. Run: source .venv/bin/activate && pebble build"

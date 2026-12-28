@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 #include <pebble.h>
 
 #include "../../common/charge_model.h"
@@ -13,12 +16,14 @@
 
 #define BAR_HEIGHT 10
 #define BAR_MARGIN 20
+#define LAUNCHED_KEY 6  // Separate from model and preferences (keys 1–5).
 
 static Window *s_window;
 static Layer *s_canvas;
 static BatteryChargeState s_battery;
 static bool s_auto_launched;
 static bool s_worker_missing;
+static bool s_install_pending;
 static AppTimer *s_worker_check;
 static time_t s_saved_until;
 static ChargeModel s_model;
@@ -46,10 +51,8 @@ static struct {
 } s_text;
 
 static void load_model(void) {
-  if (persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)) != sizeof(s_model) ||
-      s_model.version != CHARGE_MODEL_VERSION) {
-    charge_model_init(&s_model);
-  }
+  charge_model_restore(&s_model,
+                       persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)));
 }
 
 static void draw_text(GContext *ctx, const char *text, GRect box) {
@@ -109,7 +112,8 @@ static void update_text(void) {
   strftime(s_text.date, sizeof(s_text.date), "%A %e %b", t);
   const char *status = !s_battery.is_plugged ? "On battery"
                        : s_battery.is_charging ? "Charging"
-                                               : "Charged";
+                       : s_battery.charge_percent >= 100 ? "Charged"
+                                                         : "Plugged in";
   snprintf(s_text.battery, sizeof(s_text.battery), "%s %d%%", status, s_battery.charge_percent);
   format_estimate(s_text.estimate, sizeof(s_text.estimate), now);
 }
@@ -188,6 +192,11 @@ static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
 
 static void canvas_update(Layer *layer, GContext *ctx) {
   const GSize screen = layer_get_bounds(layer).size;
+  if (s_install_pending && !s_worker_missing) {
+    graphics_context_set_text_color(ctx, s_palette.digits);
+    draw_text(ctx, "Starting DockView", GRect(0, (screen.h - 30) / 2, screen.w, 30));
+    return;
+  }
   update_text();
   if (!rotated_draw(ctx, screen, s_orientation, draw_scene)) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "app: could not turn the clock");
@@ -203,17 +212,29 @@ static void orientation_handler(Orientation orientation) {
 static void check_worker(void *context) {
   s_worker_check = NULL;
   s_worker_missing = !app_worker_is_running();
+  if (dockview_setup_complete(s_install_pending, !s_worker_missing,
+                              battery_state_service_peek().is_plugged)) {
+    s_install_pending = false;
+    APP_LOG(APP_LOG_LEVEL_INFO, "app: worker ready after install, closing");
+    window_stack_pop_all(false);
+    return;
+  }
   if (s_canvas) layer_mark_dirty(s_canvas);
 }
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
-  s_worker_missing = !app_worker_is_running();
-  if (s_canvas) layer_mark_dirty(s_canvas);
+  if (!s_worker_check) {
+    check_worker(NULL);
+  } else if (s_canvas) {
+    layer_mark_dirty(s_canvas);
+  }
 }
 
 static void battery_handler(BatteryChargeState state) {
   APP_LOG(APP_LOG_LEVEL_INFO, "app: battery %d%% charging=%d plugged=%d",
           state.charge_percent, state.is_charging, state.is_plugged);
+  // Once docked, never let a delayed setup check dismiss the clock.
+  if (state.is_plugged) s_install_pending = false;
   s_battery = state;
   if (s_canvas) layer_mark_dirty(s_canvas);
   if (dockview_should_close(s_auto_launched, state.is_plugged)) {
@@ -285,11 +306,20 @@ int main(void) {
   if (dockview_should_close(s_auto_launched, battery_state_service_peek().is_plugged)) {
     return 0;
   }
-  // Opening the app once by hand installs the worker that handles later docks.
+  const bool seen = persist_exists(LAUNCHED_KEY);
+  s_install_pending = dockview_install_pending(launch_reason() == APP_LAUNCH_PHONE,
+                                               seen, battery_state_service_peek().is_plugged);
+  if (!seen && persist_write_int(LAUNCHED_KEY, 1) < 0) {
+    // Without a durable marker, keep the app open rather than close on every phone launch.
+    s_install_pending = false;
+  }
   const AppWorkerResult worker = app_worker_launch();
   APP_LOG(APP_LOG_LEVEL_INFO, "app: app_worker_launch=%d", worker);
 
   s_battery = battery_state_service_peek();
+  if (dockview_setup_complete(s_install_pending, app_worker_is_running(), s_battery.is_plugged)) {
+    return 0;
+  }
   load_model();
   s_font = settings_font();
   s_window = window_create();
@@ -307,7 +337,7 @@ int main(void) {
   // Close the gap between the initial peek and the subscription.
   battery_handler(battery_state_service_peek());
   // Launch success means queued. Verify after the system prompt, too.
-  s_worker_check = app_timer_register(3000, check_worker, NULL);
+  s_worker_check = app_timer_register(s_install_pending ? 500 : 3000, check_worker, NULL);
   app_focus_service_subscribe(focus_handler);
   app_worker_message_subscribe(worker_message_handler);
   phone_init(phone_settings_handler);

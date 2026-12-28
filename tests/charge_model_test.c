@@ -1,9 +1,14 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Runs on the computer: ./tests/run.sh
 #include "../common/charge_model.h"
 #include "../common/launch.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(cond) do { if (!(cond)) { \
   printf("%s:%d: failed: %s\n", __FILE__, __LINE__, #cond); exit(1); } } while (0)
@@ -39,6 +44,17 @@ static uint32_t charge(ChargeModel *m, int from, int step, uint32_t *now) {
 }
 
 int main(void) {
+  // Only an unplugged first phone launch can enter setup. A manual first open
+  // and a later phone open must both remain usable for changing settings.
+  CHECK(dockview_install_pending(true, false, false));
+  CHECK(!dockview_install_pending(false, false, false));
+  CHECK(!dockview_install_pending(true, true, false));
+  CHECK(!dockview_install_pending(true, false, true));
+  CHECK(!dockview_setup_complete(true, false, false));
+  CHECK(!dockview_setup_complete(true, true, true));
+  CHECK(!dockview_setup_complete(false, true, false));
+  CHECK(dockview_setup_complete(true, true, false));
+
   CHECK(dockview_should_close(true, false));
   CHECK(!dockview_should_close(true, true));
   CHECK(!dockview_should_close(false, false));
@@ -112,6 +128,41 @@ int main(void) {
   charge_model_update(&m, 80, true, now - 100000);
   charge_model_update(&m, 90, true, now - 100000 + 5);
   for (int b = 0; b < CHARGE_MODEL_BUCKETS; b++) CHECK(m.speed[b] == before.speed[b]);
+
+  // One odd stretch is ignored, but a wrong first measurement is not kept forever.
+  charge_model_init(&m);
+  m.speed[4] = 600;
+  for (int i = 1; i <= 3; i++) {
+    charge_model_update(&m, 40, false, now);
+    charge_model_update(&m, 40, true, now);
+    charge_model_update(&m, 41, true, now += 300);
+    charge_model_update(&m, 43, true, now += 600);
+    CHECK(m.speed[4] == (i < 3 ? 600 : 3000));
+  }
+  // Outliers must be consecutive and agree with each other.
+  m.speed[4] = 600;
+  const uint32_t odd[] = { 600, 600, 120, 600, 600, 6000, 600, 600 };
+  for (size_t i = 0; i < sizeof(odd) / sizeof(odd[0]); i++) {
+    charge_model_update(&m, 40, false, now);
+    charge_model_update(&m, 40, true, now);
+    charge_model_update(&m, 41, true, now += 300);
+    charge_model_update(&m, odd[i] == 120 ? 46 : 43, true, now += odd[i] == 120 ? 300 : odd[i]);
+    CHECK(m.speed[4] == 600);
+  }
+
+  // Speeds learned by version 2 survive the update; anything else starts afresh.
+  const int v2_size = offsetof(ChargeModel, outlier);
+  CHECK(v2_size == 40);
+  memset(&m, 0xff, sizeof(m));
+  m.version = 2;
+  m.speed[4] = 600;
+  charge_model_restore(&m, v2_size);
+  CHECK(m.version == CHARGE_MODEL_VERSION && m.speed[4] == 600);
+  CHECK(m.outlier[4] == 0 && m.outlier_count[9] == 0);
+  charge_model_restore(&m, sizeof(m));
+  CHECK(m.speed[4] == 600);
+  charge_model_restore(&m, -4);
+  CHECK(m.version == CHARGE_MODEL_VERSION && m.speed[4] == 0);
 
   CHECK(charge_model_estimate(&m, 100, now).seconds == 0);
   puts("ok");
