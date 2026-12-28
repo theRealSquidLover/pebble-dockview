@@ -111,6 +111,18 @@ Not checked yet: how close the time until full is over a whole charge.
 DockView logs `in_focus=0` when something covers it
 and `in_focus=1` when it is visible again (`pebble logs`).
 
+## Install from GitHub
+
+Open [Build DockView PBW](https://github.com/theRealSquidLover/pebble-dockview/actions/workflows/build-pbw.yml)
+while signed into GitHub and select a successful **main** run. Download the
+DockView PBW under Artifacts and open it on your phone with the Pebble app
+while the watch is connected. Launch DockView once and allow the worker.
+
+Each push to main and each pull request targeting main builds one file for
+both watches. PR artifacts are test builds. Artifacts expire after 30 days.
+Use **Run workflow** on main to generate another copy. The job summary also
+lists the SHA-256 checksum.
+
 ## Build
 
 On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) 0.10.9 and Python 3.13.18 already installed:
