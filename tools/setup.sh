@@ -9,7 +9,7 @@
 set -euo pipefail
 
 export UV_PYTHON_DOWNLOADS=never
-[[ "$(uv --version)" == "uv 0.10.9" ]] || { echo "Requires uv 0.10.9" >&2; exit 1; }
+[[ "$(uv --version)" =~ ^uv[[:space:]]0\.10\.9([[:space:]]|$) ]] || { echo "Requires uv 0.10.9" >&2; exit 1; }
 python_bin=$(command -v python3.13)
 [[ "$("$python_bin" --version)" == "Python 3.13.18" ]] || { echo "Requires Python 3.13.18" >&2; exit 1; }
 
@@ -41,8 +41,8 @@ uv pip install --python "$root/.venv/bin/python" --require-hashes \
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-curl -fSo "$tmp/core.tar.gz" "$url/sdk-core.tar.gz"
-curl -fSo "$tmp/toolchain.tar.gz" "$url/toolchain-linux-x86_64.tar.gz"
+curl --proto "=https" --proto-redir "=https" -fLSo "$tmp/core.tar.gz" "$url/sdk-core.tar.gz"
+curl --proto "=https" --proto-redir "=https" -fLSo "$tmp/toolchain.tar.gz" "$url/toolchain-linux-x86_64.tar.gz"
 printf '%s  %s\n' "$CORE_SHA256" "$tmp/core.tar.gz" \
   "$TOOLCHAIN_SHA256" "$tmp/toolchain.tar.gz" | sha256sum -c -
 
