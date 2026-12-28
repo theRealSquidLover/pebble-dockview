@@ -5,7 +5,8 @@
 // packages it doesn't pin.
 
 // The watch holds the real settings. This is its last known state.
-var settings = { Font: 0, ReturnMinutes: 2 };
+var fields = ['Font', 'ReturnMinutes', 'LightMode'];
+var settings = { Font: 0, ReturnMinutes: 2, LightMode: 0 };
 var openWhenAnswered = null;
 var displayed = null;
 var pending = null;
@@ -17,8 +18,11 @@ try {
   // Keep the defaults.
 }
 
+// Existing installations may have cached only the font and return time.
+if (settings.LightMode !== 1) settings.LightMode = 0;
+
 function remember(changes) {
-  ['Font', 'ReturnMinutes'].forEach(function (key) {
+  fields.forEach(function (key) {
     if (typeof changes[key] === 'number') {
       settings[key] = changes[key];
     }
@@ -120,10 +124,18 @@ function page(status) {
     'input{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin:0;' +
     'border:2px solid #888;border-radius:50%}' +
     'input:checked{border:7px solid #5f5}' +
+    'input[role=switch]{width:46px;height:26px;border:0;border-radius:14px;' +
+    'background:radial-gradient(circle at 13px 50%,white 9px,transparent 10px),#666}' +
+    'input[role=switch]:checked{background:radial-gradient(circle at 33px 50%,#111 9px,transparent 10px),#5f5}' +
+    'small{display:block;color:#bbb;margin:8px 0 0}' +
     'button{width:100%;min-height:50px;border:0;border-radius:10px;background:#5f5;' +
     'color:#000;font:inherit;font-weight:600}' +
     '</style></head><body><form>' +
     '<p role="status">' + status + '</p>' +
+    '<fieldset><legend>Watch display</legend>' +
+    '<label>Light mode<input type="checkbox" role="switch" name="LightMode" value="1"' +
+    (settings.LightMode === 1 ? ' checked' : '') + '></label>' +
+    '<small>Black digits on white. Backlight settings stay the same.</small></fieldset>' +
     '<fieldset><legend>Clock font</legend>' +
     options('Font', [[0, fontName('Block')], [1, fontName('Mono')],
       [2, fontName('Serif')]]) + '</fieldset>' +
@@ -132,7 +144,7 @@ function page(status) {
       [10, '10 minutes'], [30, '30 minutes'], [0, 'Never']]) + '</fieldset>' +
     '<label>Clear learned charging times<input type="checkbox" name="ResetHistory" value="1"></label>' +
     '<button>Save</button></form><script>' +
-    'document.forms[0].onsubmit=function(e){e.preventDefault();var r={};' +
+    'document.forms[0].onsubmit=function(e){e.preventDefault();var r={LightMode:0};' +
     '[].forEach.call(document.querySelectorAll("input:checked"),function(i){' +
     'r[i.name]=Number(i.value)});' +
     'if(r.ResetHistory&&!confirm("Clear all learned charging times?"))return;' +
@@ -151,7 +163,7 @@ Pebble.addEventListener('ready', askWatch);
 
 function showPage(status) {
   // Compare against the actual form, even if a newer reply arrives later.
-  displayed = { Font: settings.Font, ReturnMinutes: settings.ReturnMinutes };
+  displayed = { Font: settings.Font, ReturnMinutes: settings.ReturnMinutes, LightMode: settings.LightMode };
   Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(page(status)));
 }
 
@@ -200,7 +212,7 @@ Pebble.addEventListener('webviewclosed', function (event) {
   }
   if (!form || typeof form !== 'object') return;
   var changes = {};
-  ['Font', 'ReturnMinutes'].forEach(function (key) {
+  fields.forEach(function (key) {
     if (typeof form[key] === 'number' && form[key] !== displayed[key]) {
       changes[key] = form[key];
     }
