@@ -55,6 +55,9 @@ mv "$tmp/sdk" "$sdk"
 uv venv --python "$python_bin" "$sdk/.venv"
 uv pip install --python "$sdk/.venv/bin/python" --require-hashes \
   --only-binary :all: -r "$root/tools/sdk-requirements.txt"
+# pebble-tool 5.5.0 checks for this directory and creates it in separate
+# steps. Prepare it before concurrent first-run account lookups can race.
+mkdir -p -m 700 "$persist/oauth_firebase"
 ln -sfn "$sdk" "$persist/SDKs/current"
 
 echo "Done. Run: source .venv/bin/activate && pebble build"
