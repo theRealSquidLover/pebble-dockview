@@ -44,6 +44,17 @@ static uint32_t charge(ChargeModel *m, int from, int step, uint32_t *now) {
 }
 
 int main(void) {
+  // Only an unplugged first phone launch can enter setup. A manual first open
+  // and a later phone open must both remain usable for changing settings.
+  CHECK(dockview_install_pending(true, false, false));
+  CHECK(!dockview_install_pending(false, false, false));
+  CHECK(!dockview_install_pending(true, true, false));
+  CHECK(!dockview_install_pending(true, false, true));
+  CHECK(!dockview_setup_complete(true, false, false));
+  CHECK(!dockview_setup_complete(true, true, true));
+  CHECK(!dockview_setup_complete(false, true, false));
+  CHECK(dockview_setup_complete(true, true, false));
+
   CHECK(dockview_should_close(true, false));
   CHECK(!dockview_should_close(true, true));
   CHECK(!dockview_should_close(false, false));

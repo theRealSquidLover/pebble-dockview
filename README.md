@@ -16,9 +16,13 @@ level and time until full opens; take it off and the clock closes.
 
 - `worker_src/c/dockview_worker.c` is a background worker that watches the
   battery service and calls `worker_launch_app()` when power is connected.
-- `src/c/dockview.c` is the clock. It starts the worker, so open DockView once
-  by hand after installing it. It closes itself on unplug only if the worker
-  opened it.
+- On the first launch from the phone, DockView starts its worker and closes
+  once the worker is running if the watch is unplugged. Allow the worker if
+  prompted. If it cannot start, the clock stays open to show “Auto-start off”.
+- PebbleOS reports installs as phone launches. DockView remembers its first
+  run, so later phone launches and launches from the watch stay open. If
+  installed on the charger, the clock stays visible. On unplug, the clock
+  closes only if the worker opened it.
 - Back closes the clock. If the watch is still charging and nobody has moved it
   for a while, `worker_src/c/idle_return.c` opens the clock again.
   The phone sets how long that takes: 1, 2 (the default), 5, 10 or 30 minutes, or
@@ -128,7 +132,8 @@ and `in_focus=1` when it is visible again (`pebble logs`).
 Open [Build DockView PBW](https://github.com/theRealSquidLover/pebble-dockview/actions/workflows/build-pbw.yml)
 while signed into GitHub and select a successful **main** run. Download the
 DockView PBW under Artifacts and open it on your phone with the Pebble app
-while the watch is connected. Launch DockView once and allow the worker.
+while the watch is connected. Allow the worker if prompted. If the phone
+doesn’t start DockView automatically, open it once on the watch.
 
 Each push to main and each pull request targeting main builds one file for
 both watches. PR artifacts are test builds. Artifacts expire after 15 days.
