@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Runs in the Pebble phone app. Shows the settings page, which is built here and
 // loads nothing from the internet, and passes the choices to the watch.
 //

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 theRealSquidLover
+# SPDX-License-Identifier: GPL-3.0-only
+
 """Prints the names of the bundled fonts as SVG paths, for FONT_NAMES in
 src/js/pebble-js-app.js. Outlines are far smaller than embedding the fonts.
 

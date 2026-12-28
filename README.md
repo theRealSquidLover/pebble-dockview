@@ -154,3 +154,12 @@ uv pip compile tools/requirements.in -o tools/requirements.txt \
   --python-version 3.13.18 --python-platform x86_64-manylinux_2_39 \
   --exclude-newer <a date at least 7 days ago>
 ```
+
+## Licence
+
+DockView is free software: you can redistribute it and change it under the
+terms of the [GNU General Public License, version 3](LICENSE) only. It comes
+with no warranty.
+
+The fonts and the build script keep their own licences. [NOTICE.md](NOTICE.md)
+lists them and credits their authors. Every `.pbw` contains these files.

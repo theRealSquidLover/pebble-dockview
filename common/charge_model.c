@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 #include "charge_model.h"
 
 #include <string.h>

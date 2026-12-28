@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 theRealSquidLover
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Installs the pinned Pebble toolchain on x86-64 Linux: pebble-tool 5.5.0 into
 # .venv and SDK 4.44 into ~/.local/share/pebble-sdk. Needs uv and Python 3.13.18.
 #

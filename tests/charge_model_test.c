@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Runs on the computer: ./tests/run.sh
 #include "../common/charge_model.h"
 #include "../common/launch.h"

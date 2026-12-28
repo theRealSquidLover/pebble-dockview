@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Run with the companion script between the mock setup and test function call.
 var handlers = {}, sent = [], timers = {}, html;
 var localStorage = { getItem: function () { return null; }, setItem: function () {} };
