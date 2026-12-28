@@ -14,8 +14,10 @@ level and time until full opens; take it off and the clock closes.
 - `src/c/dockview.c` is the clock. It starts the worker, so open DockView once
   by hand after installing it. It closes itself on unplug only if the worker
   opened it.
-- Back closes the clock, and it stays closed until the next time you dock.
-
+- Back closes the clock. If the watch is still charging and nobody has moved it
+  for a while, `worker_src/c/idle_return.c` opens the clock again.
+- Select opens a setting for how long that takes: 1, 2 (the default), 5, 10 or 30
+  minutes, or never.
 - `common/charge_model.c` estimates the time until full, and is built into both.
 
 ### Turning with the watch
@@ -27,6 +29,18 @@ keeps the way it was last turned.
 
 Pebble has no sideways drawing for apps, so `src/c/rotated.c` draws the scene
 normally, copies it out of the frame buffer and writes it back turned.
+
+### Coming back while charging
+
+Workers can't see button presses, touches or which app is open, so the only
+"input" DockView can go by is movement of the watch, and closing the clock
+itself. That means:
+
+- A press or tap too light to nudge the watch doesn't count, so the clock can
+  open over another app you are using on the charger.
+- A dock that keeps getting bumped, such as on a shaky desk, delays the return.
+
+`MOVEMENT` in that file sets how sensitive it is.
 
 ### Time until full
 
@@ -46,6 +60,11 @@ compiler.
 
 Pebble runs one background worker at a time, so DockView can't share the watch
 with another app that uses one.
+
+## Notifications
+
+DockView can't silence notifications while charging. The SDK lets an app read
+whether Quiet Time is on, but not turn it on or hold notifications back.
 
 ## Status
 

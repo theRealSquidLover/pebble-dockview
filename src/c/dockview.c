@@ -1,9 +1,11 @@
 #include <pebble.h>
 
 #include "../../common/charge_model.h"
+#include "../../common/messages.h"
 #include "big_digits.h"
 #include "orientation.h"
 #include "rotated.h"
+#include "settings_window.h"
 
 // Full-screen clock shown while the watch charges.
 
@@ -158,15 +160,27 @@ static void battery_handler(BatteryChargeState state) {
   }
 }
 
-// The worker sends this after saving new charge timings.
 static void worker_message_handler(uint16_t type, AppWorkerMessage *message) {
-  load_model();
-  layer_mark_dirty(s_canvas);
+  if (type == MessageModelChanged) {
+    load_model();
+    layer_mark_dirty(s_canvas);
+  } else if (type == MessageAreYouOpen) {
+    AppWorkerMessage reply = { 0 };
+    app_worker_send_message(MessageOpen, &reply);
+  }
 }
 
 // Focus is lost while a system modal, such as "Charging", covers the app.
 static void focus_handler(bool in_focus) {
   APP_LOG(APP_LOG_LEVEL_INFO, "app: in_focus=%d", in_focus);
+}
+
+static void select_handler(ClickRecognizerRef recognizer, void *context) {
+  settings_window_push();
+}
+
+static void click_config(void *context) {
+  window_single_click_subscribe(BUTTON_ID_SELECT, select_handler);
 }
 
 static void window_load(Window *window) {
@@ -196,6 +210,7 @@ int main(void) {
     .load = window_load,
     .unload = window_unload,
   });
+  window_set_click_config_provider(s_window, click_config);
   s_orientation = orientation_subscribe(orientation_handler);
   // Not animated: rotated_draw() needs the window at its final position.
   window_stack_push(s_window, false);
@@ -206,6 +221,9 @@ int main(void) {
   app_worker_message_subscribe(worker_message_handler);
 
   app_event_loop();
+
+  AppWorkerMessage closing = { 0 };
+  app_worker_send_message(MessageClosing, &closing);
 
   orientation_unsubscribe();
   app_worker_message_unsubscribe();

@@ -1,11 +1,13 @@
 #include <pebble_worker.h>
 
 #include "../../common/charge_model.h"
+#include "../../common/messages.h"
+#include "idle_return.h"
 
 // Opens DockView when the watch goes onto the charger.
 //
-// Only the unplugged -> plugged transition launches the app, so pressing Back
-// while docked closes the clock and it stays closed until the next dock.
+// Closing the clock while docked keeps it closed until the watch has been left
+// alone for a while; see idle_return.h.
 //
 // It also times the charge, because it keeps running when the clock is closed.
 
@@ -29,7 +31,7 @@ static void update_model(BatteryChargeState state) {
   persist_write_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model));
   // Tell the clock, if it is open, to read the model again.
   AppWorkerMessage message = { 0 };
-  app_worker_send_message(0, &message);
+  app_worker_send_message(MessageModelChanged, &message);
 }
 
 static void battery_handler(BatteryChargeState state) {
@@ -41,6 +43,11 @@ static void battery_handler(BatteryChargeState state) {
     worker_launch_app();
   }
   s_was_plugged = state.is_plugged;
+  idle_return_set_docked(state.is_plugged);
+}
+
+static void message_handler(uint16_t type, AppWorkerMessage *message) {
+  idle_return_handle_message(type);
 }
 
 int main(void) {
@@ -48,8 +55,12 @@ int main(void) {
   s_was_plugged = state.is_plugged;
   load_model();
   update_model(state);
+  app_worker_message_subscribe(message_handler);
+  idle_return_set_docked(s_was_plugged);
   battery_state_service_subscribe(battery_handler);
   APP_LOG(APP_LOG_LEVEL_INFO, "worker: started plugged=%d", s_was_plugged);
   worker_event_loop();
   battery_state_service_unsubscribe();
+  idle_return_set_docked(false);
+  app_worker_message_unsubscribe();
 }
