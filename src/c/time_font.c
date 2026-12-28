@@ -11,14 +11,6 @@ typedef struct {
 
 // Indexed by font, then upright or sideways. Sizes make every digit DIGIT_CELL
 // wide; see resources/fonts/README.md.
-#ifdef PBL_PLATFORM_FLINT
-static const FontSize SIZES[TimeFontCount][2] = {
-  [TimeFontMono] = { { RESOURCE_ID_FONT_MONO_62, 39, 23 }, { RESOURCE_ID_FONT_MONO_73, 45, 28 } },
-  [TimeFontSerif] = { { RESOURCE_ID_FONT_SERIF_54, 39, 15 }, { RESOURCE_ID_FONT_SERIF_64, 46, 18 } },
-};
-static const int16_t DIGIT_CELL[2] = { 31, 37 };
-static const int16_t COLON_CELL[2] = { 17, 19 };
-#else
 static const FontSize SIZES[TimeFontCount][2] = {
   [TimeFontMono] = {
     { RESOURCE_ID_FONT_MONO_86, 54, 32 },
@@ -32,7 +24,6 @@ static const FontSize SIZES[TimeFontCount][2] = {
 
 static const int16_t DIGIT_CELL[2] = { 43, 50 };
 static const int16_t COLON_CELL[2] = { 24, 26 };
-#endif
 
 static GFont s_font;
 static uint32_t s_resource;
@@ -50,7 +41,7 @@ void time_font_draw(GContext *ctx, const char *text, GRect box, TimeFont font) {
     big_digits_draw(ctx, text, box);
     return;
   }
-  const int sideways = box.size.w > PBL_IF_COLOR_ELSE(200, 144);
+  const int sideways = box.size.w > 200;
   const FontSize *size = &SIZES[font][sideways];
   if (s_resource != size->resource) {
     time_font_unload();
