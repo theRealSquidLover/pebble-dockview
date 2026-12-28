@@ -17,10 +17,8 @@ static AppTimer *s_heartbeat;
 static uint32_t s_last_time;
 
 static void load_model(void) {
-  if (persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)) != sizeof(s_model) ||
-      s_model.version != CHARGE_MODEL_VERSION) {
-    charge_model_init(&s_model);
-  }
+  charge_model_restore(&s_model,
+                       persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)));
   // Rises may have been missed while the worker wasn't running.
   s_model.charging = false;
   s_model.step = 0;
