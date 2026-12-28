@@ -119,7 +119,7 @@ DockView PBW under Artifacts and open it on your phone with the Pebble app
 while the watch is connected. Launch DockView once and allow the worker.
 
 Each push to main and each pull request targeting main builds one file for
-both watches. PR artifacts are test builds. Artifacts expire after 30 days.
+both watches. PR artifacts are test builds. Artifacts expire after 15 days.
 Use **Run workflow** on main to generate another copy. The job summary also
 lists the SHA-256 checksum.
 
