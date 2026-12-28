@@ -99,13 +99,30 @@ static void draw_bar(GContext *ctx, GRect bar, GColor accent) {
   graphics_fill_rect(ctx, bar, BAR_HEIGHT / 2, GCornersAll);
 }
 
-static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
-  const int16_t x = -offset_x;
-  const int16_t w = size.w;
-  const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
+#ifdef PBL_ROUND
 
-  graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(x, 0, w, size.h), 0, GCornerNone);
+// The time goes across the middle, where the round screen is widest. The screen
+// is as wide as it is high, so this layout does for every direction.
+static void draw_layout(GContext *ctx, int16_t x, GSize size, GColor accent) {
+  const int16_t w = size.w;
+  const int16_t time_width = 228;
+  const int16_t bar_margin = 45;
+
+  graphics_context_set_text_color(ctx, GColorLightGray);
+  draw_text(ctx, s_text.date, GRect(x, 32, w, 30));
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_text_color(ctx, GColorWhite);
+  time_font_draw(ctx, s_text.time, GRect(x + (w - time_width) / 2, 70, time_width, 88), s_font);
+  draw_bar(ctx, GRect(x + bar_margin, 169, w - 2 * bar_margin, BAR_HEIGHT), accent);
+  graphics_context_set_text_color(ctx, accent);
+  draw_text(ctx, s_text.battery, GRect(x, 179, w, 30));
+  draw_text(ctx, s_text.estimate, GRect(x, 204, w, 30));
+}
+
+#else
+
+static void draw_layout(GContext *ctx, int16_t x, GSize size, GColor accent) {
+  const int16_t w = size.w;
 
   // Both layouts use the same digits, text font and order.
   const bool sideways = w > size.h;
@@ -132,6 +149,18 @@ static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
   } else {
     draw_text(ctx, s_text.battery, line);
   }
+}
+
+#endif
+
+static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
+  const int16_t x = -offset_x;
+  const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
+
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_rect(ctx, GRect(x, 0, size.w, size.h), 0, GCornerNone);
+
+  draw_layout(ctx, x, size, accent);
 }
 
 static void canvas_update(Layer *layer, GContext *ctx) {

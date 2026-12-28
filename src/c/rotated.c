@@ -11,7 +11,11 @@ static bool prv_copy_out(GContext *ctx, GSize screen, uint8_t *scene, GSize size
   const int16_t columns = size.w - offset_x < screen.w ? size.w - offset_x : screen.w;
   for (int16_t y = 0; y < rows; y++) {
     const GBitmapDataRowInfo row = gbitmap_get_data_row_info(frame, y);
-    memcpy(scene + y * size.w + offset_x, row.data, columns);
+    // Rows of a round screen only have the pixels from min_x to max_x.
+    const int16_t end = row.max_x + 1 < columns ? row.max_x + 1 : columns;
+    if (end > row.min_x) {
+      memcpy(scene + y * size.w + offset_x + row.min_x, row.data + row.min_x, end - row.min_x);
+    }
   }
   graphics_release_frame_buffer(ctx, frame);
   return true;
@@ -25,7 +29,7 @@ static bool prv_copy_back(GContext *ctx, GSize screen, const uint8_t *scene, GSi
   }
   for (int16_t y = 0; y < screen.h; y++) {
     const GBitmapDataRowInfo row = gbitmap_get_data_row_info(frame, y);
-    for (int16_t x = 0; x < screen.w; x++) {
+    for (int16_t x = row.min_x; x <= row.max_x; x++) {
       int16_t from_x;
       int16_t from_y;
       switch (orientation) {
@@ -60,6 +64,8 @@ bool rotated_draw(GContext *ctx, GSize screen, Orientation orientation, SceneDra
   if (!scene) {
     return false;
   }
+  // The corners of a round screen are never copied out.
+  memset(scene, GColorBlackARGB8, size.w * size.h);
   draw(ctx, size, 0);
   bool ok = prv_copy_out(ctx, screen, scene, size, 0);
   if (ok && size.w > screen.w) {
