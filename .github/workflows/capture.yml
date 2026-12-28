@@ -15,6 +15,71 @@ jobs:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       UV_NO_PROGRESS: '1'
     steps:
-      - run: |
-          apt-get -s install --no-install-recommends libsdl2-2.0-0=2.30.0+dfsg-1build3 | grep '^Inst '
-          apt-cache madison libpulse0 libsndfile1
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13.18'
+          architecture: x64
+
+      - name: Run regression tests
+        run: ./tests/run.sh
+
+      - name: Install verified toolchain
+        run: |
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/ci-bootstrap.txt
+          ./tools/setup.sh
+
+      - name: Capture sample states
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          source .venv/bin/activate
+          export PATH="$HOME/.local/share/pebble-sdk/SDKs/current/toolchain/bin:$PATH"
+          mkdir -p /tmp/dock-libs
+          (
+            cd /tmp/dock-libs
+            for pkg in libasyncns0=0.8-6build4 libdecor-0-0=0.2.2-1build2 libflac12t64=1.4.3+ds-2.1ubuntu2 libmp3lame0=3.100-6build1 libmpg123-0t64=1.32.5-1ubuntu1.1 libopus0=1.4-1build1 libvorbisenc2=1.3.7-1build3 libsndfile1=1.2.2-1ubuntu5.24.04.1 libpulse0=1:16.1+dfsg1-2ubuntu10.1 libsamplerate0=0.2.2-4build1; do
+              apt-get download "$pkg"
+              deb=$(find . -maxdepth 1 -name '*.deb' -print -quit)
+              hash=$(apt-cache show "$pkg" | awk '/^SHA256:/ {print $2; exit}')
+              echo "$hash  $deb" | sha256sum -c -
+              test "$(( $(date +%s) - $(stat -c %Y "$deb") ))" -ge 604800
+              dpkg-deb -x "$deb" .
+              rm "$deb"
+            done
+          )
+          export LD_LIBRARY_PATH="/tmp/dock-libs/usr/lib/x86_64-linux-gnu:/tmp/dock-libs/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH"
+          ldd "$(command -v qemu-pebble)" | grep "not found" || true
+          qemu-pebble --version
+          cp src/c/dockview.c /tmp/source.c
+          for layout in upright round sideways; do
+            platform=emery
+            if [ "$layout" = round ]; then platform=gabbro; fi
+            python - "$layout" <<'PY'
+          import sys
+          from pathlib import Path
+          layout = sys.argv[1]
+          s = Path('/tmp/source.c').read_text()
+          s = s.replace('  update_text();', '''
+            s_orientation = %s;
+            s_worker_missing = false;
+            s_battery = (BatteryChargeState){.charge_percent = %d, .is_charging = true, .is_plugged = true};
+            charge_model_init(&s_model);
+            s_model.speed[8] = 1000;
+            s_model.speed[9] = 1600;
+            update_text();
+            strcpy(s_text.time, "18:41");
+            strcpy(s_text.date, "Monday 28 Dec");''' %
+            ('OrientationRightUp' if layout=='sideways' else 'OrientationTopUp', 61 if layout=='round' else 85))
+          Path('src/c/dockview.c').write_text(s)
+          PY
+            pebble build > /tmp/compile.log || { tail /tmp/compile.log; exit 1; }
+            timeout 70 pebble install --emulator "$platform"
+            sleep 4
+            timeout 30 pebble screenshot --no-open --emulator "$platform" "$layout.png"
+            echo "CAPTURE-$layout=$(base64 -w0 "$layout.png")"
+          done
