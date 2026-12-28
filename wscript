@@ -3,7 +3,24 @@
 #
 # Feel free to customize this to your needs.
 #
+# SPDX-FileCopyrightText: 2024 Google LLC
+# SPDX-FileCopyrightText: 2026 theRealSquidLover
+# SPDX-License-Identifier: Apache-2.0
+#
+# Changed for DockView in 2026: also compiles common/, bundles one plain
+# JavaScript file, and adds the licence texts to the .pbw.
+#
 import os.path
+import zipfile
+
+# The fonts and SDK code inside the .pbw must be passed on with their licences.
+LICENCE_FILES = [
+    'LICENSE',
+    'NOTICE.md',
+    'LICENSES/Apache-2.0.txt',
+    'resources/fonts/Inconsolata-LICENSE.txt',
+    'resources/fonts/NotoSerif-LICENSE.txt',
+]
 
 top = '.'
 out = 'build'
@@ -23,8 +40,18 @@ def configure(ctx):
     ctx.load('pebble_sdk')
 
 
+def add_licences(ctx):
+    bundle = ctx.bldnode.find_node(ctx.env.BUNDLE_NAME).abspath()
+    with zipfile.ZipFile(bundle, 'a', zipfile.ZIP_DEFLATED) as pbw:
+        present = pbw.namelist()  # The bundle is kept if nothing changed.
+        for name in LICENCE_FILES:
+            if name not in present:
+                pbw.write(ctx.path.find_node(name).abspath(), name)
+
+
 def build(ctx):
     ctx.load('pebble_sdk')
+    ctx.add_post_fun(add_licences)
 
     build_worker = os.path.exists('worker_src')
     binaries = []

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 theRealSquidLover
+# SPDX-License-Identifier: GPL-3.0-only
+
 """Reject incomplete SDK bundles before uploading an installable artifact."""
 
 import json
@@ -23,6 +26,10 @@ with ZipFile(bundle) as pbw:
                 raise SystemExit(f"Missing or empty {name}: {pbw.namelist()}")
     if not any(n.endswith("pebble-js-app.js") and pbw.getinfo(n).file_size for n in pbw.namelist()):
         raise SystemExit("Missing phone companion")
+    for name in ("LICENSE", "NOTICE.md", "LICENSES/Apache-2.0.txt",
+                 "resources/fonts/Inconsolata-LICENSE.txt", "resources/fonts/NotoSerif-LICENSE.txt"):
+        if name not in pbw.namelist() or pbw.read(name) != Path(name).read_bytes():
+            raise SystemExit(f"Missing or outdated {name}")
 output = Path("dist") / f"DockView-{version}.pbw"
 output.parent.mkdir(exist_ok=True)
 bundle.replace(output)

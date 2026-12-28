@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 #pragma once
 
 // How long the watch must be left alone on the charger before the clock opens

@@ -5,6 +5,7 @@
   "keywords": [
     "pebble-app"
   ],
+  "license": "GPL-3.0-only",
   "private": true,
   "dependencies": {},
   "pebble": {

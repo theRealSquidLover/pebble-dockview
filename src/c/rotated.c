@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 #include "rotated.h"
 
 // Copies the frame buffer into the columns of `scene` starting at `offset_x`.

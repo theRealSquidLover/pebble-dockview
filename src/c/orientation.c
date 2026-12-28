@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 theRealSquidLover
+// SPDX-License-Identifier: GPL-3.0-only
+
 #include "orientation.h"
 
 #define PERSIST_KEY 2  // Key 1 is CHARGE_MODEL_PERSIST_KEY.
