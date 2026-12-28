@@ -1,6 +1,7 @@
 #include "phone.h"
 
 #include "settings.h"
+#include "../../common/messages.h"
 
 static PhoneSettingsHandler s_handler;
 
@@ -10,22 +11,36 @@ static int prv_int(DictionaryIterator *message, uint32_t key) {
 }
 
 // Tells the phone the current settings, so that its page shows them.
-static void prv_send_settings(void) {
+static void prv_send_settings(bool reset_done) {
   DictionaryIterator *message;
   if (app_message_outbox_begin(&message) != APP_MSG_OK) {
     return;  // The phone asks again the next time the clock opens.
   }
   dict_write_int32(message, MESSAGE_KEY_Font, settings_font());
   dict_write_int32(message, MESSAGE_KEY_ReturnMinutes, settings_return_minutes());
+  dict_write_int32(message, MESSAGE_KEY_WorkerRunning, app_worker_is_running());
+  if (reset_done) dict_write_int32(message, MESSAGE_KEY_ResetHistory, 1);
   app_message_outbox_send();
+}
+
+void phone_confirm_reset(void) {
+  prv_send_settings(true);
 }
 
 static void prv_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_RequestSettings)) {
-    prv_send_settings();
+    prv_send_settings(false);
     return;
   }
-  s_handler(prv_int(message, MESSAGE_KEY_Font), prv_int(message, MESSAGE_KEY_ReturnMinutes));
+  const int font = prv_int(message, MESSAGE_KEY_Font);
+  const int minutes = prv_int(message, MESSAGE_KEY_ReturnMinutes);
+  if (font >= 0 || minutes >= 0) s_handler(font, minutes);
+  if (prv_int(message, MESSAGE_KEY_ResetHistory) == 1) {
+    AppWorkerMessage request = { 0 };
+    app_worker_send_message(MessageResetHistory, &request);
+  } else {
+    prv_send_settings(false);
+  }
 }
 
 void phone_init(PhoneSettingsHandler handler) {

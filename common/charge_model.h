@@ -30,10 +30,12 @@ typedef struct {
 } ChargeModel;
 
 typedef struct {
-  bool known;        // False until there is any speed to go on.
-  bool lower_bound;  // Part of the range ahead has never been measured.
+  bool known;        // Every remaining bucket has a measurement.
   uint32_t seconds;
 } ChargeEstimate;
+
+// Call on battery changes and at least once per minute while charging.
+bool charge_clock_check(uint32_t *last, uint32_t now);
 
 void charge_model_init(ChargeModel *model);
 

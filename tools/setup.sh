@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Installs the pinned Pebble toolchain on x86-64 Linux: pebble-tool 5.5.0 into
-# .venv and SDK 4.44 into ~/.local/share/pebble-sdk. Needs uv and Python 3.13.
+# .venv and SDK 4.44 into ~/.local/share/pebble-sdk. Needs uv and Python 3.13.18.
 #
 # This replaces `pebble sdk install`, which does not check the downloads'
 # hashes on its fallback server and runs `npm install` on version ranges. The
 # npm packages only combine several phone-side JavaScript files into one, and
 # this app has a single file.
 set -euo pipefail
+
+export UV_PYTHON_DOWNLOADS=never
+[[ "$(uv --version)" == "uv 0.10.9" ]] || { echo "Requires uv 0.10.9" >&2; exit 1; }
+python_bin=$(command -v python3.13)
+[[ "$("$python_bin" --version)" == "Python 3.13.18" ]] || { echo "Requires Python 3.13.18" >&2; exit 1; }
 
 SDK_VERSION=4.44
 CORE_SHA256=f9ce98a335edb3a2b172a4432978bb03f7d434818ac87941486cb8e3b8003fd7
@@ -28,7 +33,7 @@ fi
 
 # PyQRCode is only published as source, so it is the one package built here,
 # with the setuptools pinned in build-constraints.txt.
-uv venv --python 3.13 "$root/.venv"
+uv venv --python "$python_bin" "$root/.venv"
 uv pip install --python "$root/.venv/bin/python" --require-hashes \
   --only-binary :all: --no-binary pyqrcode \
   --build-constraints "$root/tools/build-constraints.txt" \
@@ -47,7 +52,7 @@ tar xzf "$tmp/toolchain.tar.gz" -C "$tmp/sdk/toolchain" --strip-components=1
 # The build looks for this folder even with no JavaScript to bundle.
 mkdir -p "$tmp/sdk/node_modules/.bin"
 mv "$tmp/sdk" "$sdk"
-uv venv --python 3.13 "$sdk/.venv"
+uv venv --python "$python_bin" "$sdk/.venv"
 uv pip install --python "$sdk/.venv/bin/python" --require-hashes \
   --only-binary :all: -r "$root/tools/sdk-requirements.txt"
 ln -sfn "$sdk" "$persist/SDKs/current"

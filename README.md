@@ -23,6 +23,14 @@ level and time until full opens; take it off and the clock closes.
 
 ### Settings on the phone
 
+The watch shows “Auto-start off” if its worker isn't running after startup.
+Reopen DockView and allow the worker if prompted. Phone settings also report
+worker status when connected. If the watch takes longer than 1.5 seconds to
+reply, the page warns that it is showing cached choices. Saving sends only
+changed fields. If readback cannot confirm a save, reopen with DockView running
+and check the values before retrying.
+
+
 DockView's settings page in the Pebble phone app has the clock font (Block, Mono
 or Serif) and the return time. `src/js/pebble-js-app.js` builds the page and
 loads nothing from the internet. The settings live on the watch; the phone asks
@@ -60,18 +68,20 @@ itself. That means:
 ### Time until full
 
 PebbleOS only tells apps the percentage, so the worker times each rise and
-remembers the charging speed for every tenth of the battery. The clock shows:
+remembers the charging speed for every tenth of the battery. DockView displays “Learning…” until it has measured
+every remaining 10% band. A short top-up can only predict the end of a charge.
+Once the remaining bands are known, the clock shows an approximate time.
+The worker ignores the first five minutes and times stretches of at least five
+minutes. A one-minute timer checks for clock jumps while charging. A gap over
+90 seconds or a backwards jump restarts the current measurement.
 
-- "Estimating..." until it has a speed to go on, about 10 to 15 minutes into the
-  first charge. The level jumps when power is connected, so the first 5 minutes
-  aren't timed, and each speed is averaged over at least 5 minutes after that.
-  Later charges show an estimate straight away.
-- "Over 40 min left" while part of the range ahead has never been measured.
-  Batteries slow down as they fill, so the real time is probably longer.
-- "About 40 min left" once past charges cover the whole range ahead.
+To start over, open DockView, check “Clear learned charging times” in phone
+settings, save and confirm. This keeps your font and reopen interval.
+The worker must be running to complete the reset.
 
-`tests/run.sh` checks the estimate on simulated charges with the computer's C
-compiler.
+Run `tests/run.sh` for the C regression suite and phone tests (using an
+existing macOS JavaScript runtime or Node). The script reports skipped JS tests.
+These tests do not replace a device build.
 
 Pebble runs one background worker at a time, so DockView can't share the watch
 with another app that uses one.
@@ -82,6 +92,8 @@ DockView can't silence notifications while charging. The SDK lets an app read
 whether Quiet Time is on, but not turn it on or hold notifications back.
 
 ## Status
+
+The device and emulator observations below predate 0.1.1. Retest both platforms before release.
 
 Checked in the SDK 4.44 `emery` emulator: opens on plug-in, switches to
 "Charged" at 100%, closes on unplug, opens again on the next plug-in. Learned
@@ -101,7 +113,7 @@ and `in_focus=1` when it is visible again (`pebble logs`).
 
 ## Build
 
-On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) and Python 3.13:
+On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) 0.10.9 and Python 3.13.18 already installed:
 
 ```sh
 ./tools/setup.sh
@@ -117,6 +129,6 @@ change the pinned Python packages, edit `tools/*.in` and run, for each file:
 ```sh
 uv pip compile tools/requirements.in -o tools/requirements.txt \
   --generate-hashes --only-binary :all: --no-binary pyqrcode \
-  --python-version 3.13 --python-platform x86_64-manylinux_2_39 \
+  --python-version 3.13.18 --python-platform x86_64-manylinux_2_39 \
   --exclude-newer <a date at least 7 days ago>
 ```
