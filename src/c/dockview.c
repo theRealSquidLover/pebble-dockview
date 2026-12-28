@@ -102,41 +102,55 @@ static void draw_bar(GContext *ctx, GRect bar, GColor accent) {
 static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
   const int16_t x = -offset_x;
   const int16_t w = size.w;
-  const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
+  const GColor accent = PBL_IF_COLOR_ELSE(s_battery.is_plugged ? GColorGreen : GColorLightGray, GColorWhite);
 
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(x, 0, w, size.h), 0, GCornerNone);
 
-  // Both layouts use the same digits, text font and order.
-  const bool sideways = w > size.h;
-  const int16_t time_height = sideways ? 104 : 96;
-  const int16_t y = 12 + time_height;
-
+#ifdef PBL_ROUND
+  // Square, so one layout does for every direction.
   graphics_context_set_fill_color(ctx, GColorWhite);
   graphics_context_set_text_color(ctx, GColorWhite);
-  time_font_draw(ctx, s_text.time, GRect(x, 12, w, time_height), s_font);
+  time_font_draw(ctx, s_text.time, GRect(x + (w - 228) / 2, 70, 228, 88), s_font);
   graphics_context_set_text_color(ctx, GColorLightGray);
-  draw_text(ctx, s_text.date, GRect(x, y + 2, w, 30));
-  draw_bar(ctx, GRect(x + BAR_MARGIN, y + 37, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
-
+  draw_text(ctx, s_text.date, GRect(x, 32, w, 30));
+  draw_bar(ctx, GRect(x + 45, 169, w - 90, BAR_HEIGHT), accent);
   graphics_context_set_text_color(ctx, accent);
-  const GRect line = GRect(x, y + 47, w, 30);
+  draw_text(ctx, s_text.battery, GRect(x, 179, w, 30));
+  draw_text(ctx, s_text.estimate, GRect(x, 205, w, 30));
+#else
+  const bool sideways = w > size.h;
+#ifdef PBL_PLATFORM_FLINT
+  const int16_t top = 4, time_height = sideways ? 68 : 62, date = 0, bar = 29, line_y = 37, est_y = 60;
+#else
+  const int16_t top = 12, time_height = sideways ? 104 : 96, date = 2, bar = 37, line_y = 47, est_y = 75;
+#endif
+  const int16_t y = top + time_height;
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_context_set_text_color(ctx, GColorWhite);
+  time_font_draw(ctx, s_text.time, GRect(x, top, w, time_height), s_font);
+  graphics_context_set_text_color(ctx, PBL_IF_COLOR_ELSE(GColorLightGray, GColorWhite));
+  draw_text(ctx, s_text.date, GRect(x, y + date, w, 30));
+  draw_bar(ctx, GRect(x + BAR_MARGIN, y + bar, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
+  graphics_context_set_text_color(ctx, accent);
+  const GRect line = GRect(x, y + line_y, w, 30);
   if (!sideways) {
     draw_text(ctx, s_text.battery, line);
-    draw_text(ctx, s_text.estimate, GRect(x, y + 75, w, 30));
+    draw_text(ctx, s_text.estimate, GRect(x, y + est_y, w, 30));
   } else if (s_text.estimate[0]) {
-    // One line has to do for both.
     char text[48];
     snprintf(text, sizeof(text), "%d%%  %s", s_battery.charge_percent, s_text.estimate);
     draw_text(ctx, text, line);
   } else {
     draw_text(ctx, s_text.battery, line);
   }
+#endif
 }
 
 static void canvas_update(Layer *layer, GContext *ctx) {
   const GSize screen = layer_get_bounds(layer).size;
   update_text();
+  APP_LOG(APP_LOG_LEVEL_INFO, "app: heap free=%d", (int)heap_bytes_free());
   if (!rotated_draw(ctx, screen, s_orientation, draw_scene)) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "app: could not turn the clock");
     draw_scene(ctx, screen, 0);

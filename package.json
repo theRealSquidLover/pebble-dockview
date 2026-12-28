@@ -13,7 +13,9 @@
     "sdkVersion": "3",
     "enableMultiJS": false,
     "targetPlatforms": [
-      "emery"
+      "emery",
+      "flint",
+      "gabbro"
     ],
     "watchapp": {
       "watchface": false
@@ -24,25 +26,77 @@
           "type": "font",
           "name": "FONT_MONO_86",
           "file": "fonts/Inconsolata-Bold.ttf",
-          "characterRegex": "[0-9:]"
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
         },
         {
           "type": "font",
           "name": "FONT_MONO_100",
           "file": "fonts/Inconsolata-Bold.ttf",
-          "characterRegex": "[0-9:]"
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
         },
         {
           "type": "font",
           "name": "FONT_SERIF_75",
           "file": "fonts/NotoSerif-Bold.ttf",
-          "characterRegex": "[0-9:]"
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
         },
         {
           "type": "font",
           "name": "FONT_SERIF_88",
           "file": "fonts/NotoSerif-Bold.ttf",
-          "characterRegex": "[0-9:]"
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "FONT_MONO_62",
+          "file": "fonts/Inconsolata-Bold.ttf",
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "FONT_MONO_73",
+          "file": "fonts/Inconsolata-Bold.ttf",
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "FONT_SERIF_54",
+          "file": "fonts/NotoSerif-Bold.ttf",
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "FONT_SERIF_64",
+          "file": "fonts/NotoSerif-Bold.ttf",
+          "characterRegex": "[0-9:]",
+          "targetPlatforms": [
+            "flint"
+          ]
         }
       ]
     },

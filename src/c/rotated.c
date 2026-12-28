@@ -11,7 +11,10 @@ static bool prv_copy_out(GContext *ctx, GSize screen, uint8_t *scene, GSize size
   const int16_t columns = size.w - offset_x < screen.w ? size.w - offset_x : screen.w;
   for (int16_t y = 0; y < rows; y++) {
     const GBitmapDataRowInfo row = gbitmap_get_data_row_info(frame, y);
-    memcpy(scene + y * size.w + offset_x, row.data, columns);
+    for (int16_t x = row.min_x; x < columns && x <= row.max_x; x++) {
+      scene[y * size.w + offset_x + x] =
+          PBL_IF_COLOR_ELSE(row.data[x], (row.data[x / 8] >> (x % 8)) & 1);
+    }
   }
   graphics_release_frame_buffer(ctx, frame);
   return true;
@@ -25,7 +28,7 @@ static bool prv_copy_back(GContext *ctx, GSize screen, const uint8_t *scene, GSi
   }
   for (int16_t y = 0; y < screen.h; y++) {
     const GBitmapDataRowInfo row = gbitmap_get_data_row_info(frame, y);
-    for (int16_t x = 0; x < screen.w; x++) {
+    for (int16_t x = row.min_x; x < screen.w && x <= row.max_x; x++) {
       int16_t from_x;
       int16_t from_y;
       switch (orientation) {
@@ -42,7 +45,12 @@ static bool prv_copy_back(GContext *ctx, GSize screen, const uint8_t *scene, GSi
           from_y = screen.h - 1 - y;
           break;
       }
-      row.data[x] = scene[from_y * size.w + from_x];
+      const uint8_t pixel = scene[from_y * size.w + from_x];
+#ifdef PBL_COLOR
+      row.data[x] = pixel;
+#else
+      row.data[x / 8] = (row.data[x / 8] & ~(1 << (x % 8))) | (pixel << (x % 8));
+#endif
     }
   }
   graphics_release_frame_buffer(ctx, frame);
