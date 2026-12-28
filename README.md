@@ -4,9 +4,13 @@ A charging clock for the Pebble Time 2 (`emery`) and Pebble Round 2 (`gabbro`),
 in the spirit of iPhone StandBy. Put the watch on its charger and a full-screen clock with the charge
 level and time until full opens; take it off and the clock closes.
 
-![DockView with the watch on its side](screenshot-sideways.png)
-![DockView with the watch upright](screenshot.png)
-![DockView on a Pebble Round 2](screenshot-round.png)
+<p align="center">
+  <img align="middle" src="screenshot-sideways.png" alt="Time 2 sideways at 85% with about 35 minutes left">
+  <img align="middle" src="screenshot.png" alt="Time 2 upright at 85% with about 35 minutes left">
+  <img align="middle" src="screenshot-round.png" alt="Round 2 at 61% while DockView learns its charging speed">
+</p>
+
+*DockView 0.1.1 on the Time 2 and Round 2 emulators, using sample charging data.*
 
 ## How it works
 
