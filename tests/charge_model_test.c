@@ -1,5 +1,6 @@
 // Runs on the computer: ./tests/run.sh
 #include "../common/charge_model.h"
+#include "../common/launch.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +27,7 @@ static uint32_t charge(ChargeModel *m, int from, int step, uint32_t *now) {
     const int shown = (p + 1) / step * step;
     charge_model_update(m, shown, p + 1 < 100, *now);
     const ChargeEstimate e = charge_model_estimate(m, shown, *now);
-    if (e.known && !e.lower_bound) {
+    if (e.known) {
       const uint32_t want = true_remaining(p + 1);
       const uint32_t err = e.seconds > want ? e.seconds - want : want - e.seconds;
       if (err > worst) worst = err;
@@ -38,6 +39,10 @@ static uint32_t charge(ChargeModel *m, int from, int step, uint32_t *now) {
 }
 
 int main(void) {
+  CHECK(dockview_should_close(true, false));
+  CHECK(!dockview_should_close(true, true));
+  CHECK(!dockview_should_close(false, false));
+  CHECK(!dockview_should_close(false, true));
   uint32_t now = 1000000;
   ChargeModel m;
 
@@ -57,7 +62,9 @@ int main(void) {
     charge_model_update(&m, p, true, now += p % 2 ? 90 : 40);
   }
   ChargeEstimate e = charge_model_estimate(&m, 46, now);
-  CHECK(e.known && e.lower_bound && e.seconds == 54 * 60);
+  CHECK(!e.known && m.speed[4] == 600);
+  for (int b = 5; b < 10; b++) m.speed[b] = 600;
+  CHECK(charge_model_estimate(&m, 46, now).seconds == 54 * 60);
   // It counts down between rises, and stops at the next expected one.
   CHECK(charge_model_estimate(&m, 46, now + 30).seconds == 54 * 60 - 30);
   CHECK(charge_model_estimate(&m, 46, now + 5000).seconds == 53 * 60);
@@ -65,10 +72,30 @@ int main(void) {
   CHECK(!charge_model_update(&m, 46, true, now + 5));
   CHECK(charge_model_update(&m, 45, true, now + 5) && m.step == 0 && m.timed_since == 0);
 
+  // A slow top-up alone cannot predict a charge starting at 20%.
+  charge_model_init(&m);
+  charge(&m, 90, 1, &now);
+  CHECK(m.speed[9] && !charge_model_estimate(&m, 20, now).known);
+  CHECK(charge_model_estimate(&m, 95, now).known);
+
+  uint32_t last = 0;
+  CHECK(charge_clock_check(&last, 1000));
+  CHECK(charge_clock_check(&last, 1060));
+  CHECK(!charge_clock_check(&last, 4720));
+  CHECK(!charge_clock_check(&last, 1180));
+  CHECK(charge_clock_check(&last, 1240));
+  charge_model_init(&m);
+  m.speed[4] = 600;
+  charge_model_update(&m, 40, true, 1000);
+  charge_model_update(&m, 45, true, 1300);
+  charge_model_update(&m, 47, true, 5020);
+  CHECK(m.speed[4] == 600);
+
   // After one full charge, the next one is estimated well, slow-down included.
   for (int step = 1; step <= 10; step += 9) {
     charge_model_init(&m);
     charge(&m, 0, step, &now);
+    CHECK(charge_model_estimate(&m, 23, now).known);
     const uint32_t worst = charge(&m, 23, step, &now);
     printf("%d%% steps: worst error on second charge %u s of %u s\n", step,
            (unsigned)worst, (unsigned)true_remaining(23));

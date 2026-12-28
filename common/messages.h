@@ -6,5 +6,7 @@ enum {
   MessageAreYouOpen,        // Worker to clock.
   MessageOpen,              // Clock to worker, in reply.
   MessageClosing,           // Clock to worker.
+  MessageHistoryReset,      // Worker confirms the reset was persisted.
+  MessageResetHistory,      // Clock to worker, after explicit confirmation.
   MessageSettingsChanged,   // Clock to worker.
 };

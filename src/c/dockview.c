@@ -2,6 +2,7 @@
 
 #include "../../common/charge_model.h"
 #include "../../common/messages.h"
+#include "../../common/launch.h"
 #include "orientation.h"
 #include "phone.h"
 #include "rotated.h"
@@ -17,6 +18,9 @@ static Window *s_window;
 static Layer *s_canvas;
 static BatteryChargeState s_battery;
 static bool s_auto_launched;
+static bool s_worker_missing;
+static AppTimer *s_worker_check;
+static time_t s_saved_until;
 static ChargeModel s_model;
 static Orientation s_orientation;
 static TimeFont s_font;
@@ -42,6 +46,14 @@ static void draw_text(GContext *ctx, const char *text, GRect box) {
 
 // Writes the time until full, or nothing when not charging.
 static void format_estimate(char *text, size_t size, time_t now) {
+  if (now < s_saved_until) {
+    snprintf(text, size, "Settings saved");
+    return;
+  }
+  if (s_worker_missing) {
+    snprintf(text, size, "Auto-start off");
+    return;
+  }
   text[0] = '\0';
   if (!s_battery.is_charging) {
     return;
@@ -53,19 +65,18 @@ static void format_estimate(char *text, size_t size, time_t now) {
   const ChargeEstimate estimate =
       charge_model_estimate(&s_model, s_battery.charge_percent, now);
   if (!estimate.known) {
-    snprintf(text, size, "Estimating...");
+    snprintf(text, size, "Learning...");
     return;
   }
   // Round to 5 minutes, or 10 from an hour up, to not promise more than we know.
-  // A lower bound rounds down, so that "Over" stays true.
   int minutes = estimate.seconds / 60;
   const int unit = minutes < 58 ? 5 : 10;
   if (minutes >= 5) {
-    minutes = (minutes + (estimate.lower_bound ? 0 : unit / 2)) / unit * unit;
+    minutes = (minutes + (unit / 2)) / unit * unit;
   }
-  const char *prefix = estimate.lower_bound ? "Over" : "About";
+  const char *prefix = "About";
   if (minutes < 5) {
-    snprintf(text, size, estimate.lower_bound ? "A few min left" : "Under 5 min left");
+    snprintf(text, size, "Under 5 min left");
   } else if (minutes < 60) {
     snprintf(text, size, "%s %d min left", prefix, minutes);
   } else if (minutes % 60 == 0) {
@@ -173,29 +184,39 @@ static void canvas_update(Layer *layer, GContext *ctx) {
 
 static void orientation_handler(Orientation orientation) {
   s_orientation = orientation;
-  layer_mark_dirty(s_canvas);
+  if (s_canvas) layer_mark_dirty(s_canvas);
+}
+
+static void check_worker(void *context) {
+  s_worker_check = NULL;
+  s_worker_missing = !app_worker_is_running();
+  if (s_canvas) layer_mark_dirty(s_canvas);
 }
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
-  layer_mark_dirty(s_canvas);
+  s_worker_missing = !app_worker_is_running();
+  if (s_canvas) layer_mark_dirty(s_canvas);
 }
 
 static void battery_handler(BatteryChargeState state) {
   APP_LOG(APP_LOG_LEVEL_INFO, "app: battery %d%% charging=%d plugged=%d",
           state.charge_percent, state.is_charging, state.is_plugged);
-  const bool undocked = s_battery.is_plugged && !state.is_plugged;
   s_battery = state;
-  layer_mark_dirty(s_canvas);
-  if (undocked && s_auto_launched) {
+  if (s_canvas) layer_mark_dirty(s_canvas);
+  if (dockview_should_close(s_auto_launched, state.is_plugged)) {
     APP_LOG(APP_LOG_LEVEL_INFO, "app: undocked, closing");
     window_stack_pop_all(true);
   }
 }
 
 static void worker_message_handler(uint16_t type, AppWorkerMessage *message) {
-  if (type == MessageModelChanged) {
+  if (type == MessageHistoryReset) {
     load_model();
-    layer_mark_dirty(s_canvas);
+    if (s_canvas) layer_mark_dirty(s_canvas);
+    phone_confirm_reset();
+  } else if (type == MessageModelChanged) {
+    load_model();
+    if (s_canvas) layer_mark_dirty(s_canvas);
   } else if (type == MessageAreYouOpen) {
     AppWorkerMessage reply = { 0 };
     app_worker_send_message(MessageOpen, &reply);
@@ -205,13 +226,27 @@ static void worker_message_handler(uint16_t type, AppWorkerMessage *message) {
 // Focus is lost while a system modal, such as "Charging", covers the app.
 static void focus_handler(bool in_focus) {
   APP_LOG(APP_LOG_LEVEL_INFO, "app: in_focus=%d", in_focus);
+  if (in_focus && !s_worker_check) {
+    check_worker(NULL);
+  }
+}
+
+static void refresh_after_save(void *context) {
+  s_saved_until = 0;
+  if (s_canvas) layer_mark_dirty(s_canvas);
 }
 
 static void phone_settings_handler(int font, int return_minutes) {
   settings_set_font(font);
   settings_set_return_minutes(return_minutes);
+  if ((font >= 0 || return_minutes >= 0) &&
+      (font < 0 || font == (int)settings_font()) &&
+      (return_minutes < 0 || return_minutes == settings_return_minutes())) {
+    s_saved_until = time(NULL) + 3;
+    app_timer_register(3000, refresh_after_save, NULL);
+  }
   s_font = settings_font();
-  layer_mark_dirty(s_canvas);
+  if (s_canvas) layer_mark_dirty(s_canvas);
 }
 
 static void window_load(Window *window) {
@@ -223,12 +258,16 @@ static void window_load(Window *window) {
 
 static void window_unload(Window *window) {
   layer_destroy(s_canvas);
+  s_canvas = NULL;
 }
 
 int main(void) {
   s_auto_launched = launch_reason() == APP_LAUNCH_WORKER;
   APP_LOG(APP_LOG_LEVEL_INFO, "app: launch_reason=%d auto=%d", launch_reason(), s_auto_launched);
 
+  if (dockview_should_close(s_auto_launched, battery_state_service_peek().is_plugged)) {
+    return 0;
+  }
   // Opening the app once by hand installs the worker that handles later docks.
   const AppWorkerResult worker = app_worker_launch();
   APP_LOG(APP_LOG_LEVEL_INFO, "app: app_worker_launch=%d", worker);
@@ -248,6 +287,10 @@ int main(void) {
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   battery_state_service_subscribe(battery_handler);
+  // Close the gap between the initial peek and the subscription.
+  battery_handler(battery_state_service_peek());
+  // Launch success means queued. Verify after the system prompt, too.
+  s_worker_check = app_timer_register(3000, check_worker, NULL);
   app_focus_service_subscribe(focus_handler);
   app_worker_message_subscribe(worker_message_handler);
   phone_init(phone_settings_handler);
@@ -257,6 +300,9 @@ int main(void) {
   AppWorkerMessage closing = { 0 };
   app_worker_send_message(MessageClosing, &closing);
 
+  if (s_worker_check) {
+    app_timer_cancel(s_worker_check);
+  }
   orientation_unsubscribe();
   app_worker_message_unsubscribe();
   app_focus_service_unsubscribe();

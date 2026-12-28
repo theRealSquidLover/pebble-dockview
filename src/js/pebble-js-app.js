@@ -7,6 +7,9 @@
 // The watch holds the real settings. This is its last known state.
 var settings = { Font: 0, ReturnMinutes: 2 };
 var openWhenAnswered = null;
+var displayed = null;
+var pending = null;
+var verificationTimer;
 
 try {
   settings = JSON.parse(localStorage.getItem('settings')) || settings;
@@ -102,7 +105,7 @@ function options(name, choices) {
   }).join('');
 }
 
-function page() {
+function page(status) {
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>DockView</title><style>' +
@@ -120,16 +123,19 @@ function page() {
     'button{width:100%;min-height:50px;border:0;border-radius:10px;background:#5f5;' +
     'color:#000;font:inherit;font-weight:600}' +
     '</style></head><body><form>' +
+    '<p role="status">' + status + '</p>' +
     '<fieldset><legend>Clock font</legend>' +
     options('Font', [[0, fontName('Block')], [1, fontName('Mono')],
       [2, fontName('Serif')]]) + '</fieldset>' +
     '<fieldset><legend>While charging, reopen the clock after</legend>' +
     options('ReturnMinutes', [[1, '1 minute'], [2, '2 minutes'], [5, '5 minutes'],
       [10, '10 minutes'], [30, '30 minutes'], [0, 'Never']]) + '</fieldset>' +
+    '<label>Clear learned charging times<input type="checkbox" name="ResetHistory" value="1"></label>' +
     '<button>Save</button></form><script>' +
     'document.forms[0].onsubmit=function(e){e.preventDefault();var r={};' +
     '[].forEach.call(document.querySelectorAll("input:checked"),function(i){' +
     'r[i.name]=Number(i.value)});' +
+    'if(r.ResetHistory&&!confirm("Clear all learned charging times?"))return;' +
     // The emulator passes return_to; phones use the pebblejs address.
     'var m=/[?&]return_to=([^&]*)/.exec(location.search);' +
     'location.href=(m?decodeURIComponent(m[1]):"pebblejs://close#")+' +
@@ -143,42 +149,67 @@ function askWatch() {
 
 Pebble.addEventListener('ready', askWatch);
 
+function showPage(status) {
+  // Compare against the actual form, even if a newer reply arrives later.
+  displayed = { Font: settings.Font, ReturnMinutes: settings.ReturnMinutes };
+  Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(page(status)));
+}
+
+function failedSave(changes) {
+  if (pending !== changes) return;
+  clearTimeout(verificationTimer);
+  pending = null;
+  showPage('Save unconfirmed. Open DockView on the watch and check your choices.');
+}
+
 Pebble.addEventListener('appmessage', function (event) {
-  remember(event.payload);
+  var reply = event.payload;
+  remember(reply);
+  if (pending && Object.keys(pending).every(function (key) {
+    return reply[key] === pending[key];
+  })) {
+    clearTimeout(verificationTimer);
+    pending = null;
+  }
   if (openWhenAnswered) {
-    openWhenAnswered();
+    openWhenAnswered(reply.WorkerRunning ? 'Auto-start is on.' :
+      'Auto-start is off. Open DockView and allow the background worker.');
   }
 });
 
 Pebble.addEventListener('showConfiguration', function () {
-  // The watch holds the real settings, so ask before showing them, but open
-  // anyway if it doesn't answer.
   var timer;
-  openWhenAnswered = function () {
+  openWhenAnswered = function (status) {
     clearTimeout(timer);
     openWhenAnswered = null;
-    Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(page()));
+    showPage(status);
   };
-  timer = setTimeout(openWhenAnswered, 1500);
+  timer = setTimeout(function () {
+    openWhenAnswered('Watch unavailable. Showing cached values. Only changes will be sent.');
+  }, 1500);
   askWatch();
 });
 
 Pebble.addEventListener('webviewclosed', function (event) {
-  if (!event || !event.response) {
-    return;
-  }
-  var changes;
+  if (!event || !event.response || !displayed) return;
+  var form;
   try {
-    changes = JSON.parse(decodeURIComponent(event.response));
+    form = JSON.parse(decodeURIComponent(event.response));
   } catch (e) {
-    return;  // Closed without saving.
-  }
-  if (!changes || typeof changes !== 'object') {
     return;
   }
-  Pebble.sendAppMessage(changes, function () {
-    remember(changes);
-  }, function () {
-    console.log('DockView: the watch did not get the settings');
+  if (!form || typeof form !== 'object') return;
+  var changes = {};
+  ['Font', 'ReturnMinutes'].forEach(function (key) {
+    if (typeof form[key] === 'number' && form[key] !== displayed[key]) {
+      changes[key] = form[key];
+    }
   });
+  if (form.ResetHistory === 1) changes.ResetHistory = 1;
+  displayed = null;
+  if (!Object.keys(changes).length) return;
+  pending = changes;
+  // Transport delivery alone doesn't confirm persistence. Wait for readback.
+  verificationTimer = setTimeout(function () { failedSave(changes); }, 5000);
+  Pebble.sendAppMessage(changes, function () {}, function () { failedSave(changes); });
 });

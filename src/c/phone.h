@@ -5,5 +5,7 @@
 // Settings arriving from the phone's settings page. A value is -1 if not sent.
 typedef void (*PhoneSettingsHandler)(int font, int return_minutes);
 
+void phone_confirm_reset(void);
+
 // Listens for settings, and answers the phone when it asks for the current ones.
 void phone_init(PhoneSettingsHandler handler);

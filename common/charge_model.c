@@ -13,6 +13,13 @@
 #define MIN_SPEED (20 * 10)
 #define MAX_SPEED (3600 * 10)
 
+bool charge_clock_check(uint32_t *last, uint32_t now) {
+  // A missed heartbeat is also a reason to discard the current interval.
+  const bool valid = !*last || (now >= *last && now - *last <= 90);
+  *last = now;
+  return valid;
+}
+
 void charge_model_init(ChargeModel *model) {
   memset(model, 0, sizeof(*model));
   model->version = CHARGE_MODEL_VERSION;
@@ -29,6 +36,10 @@ static void prv_learn(ChargeModel *model, uint8_t from, uint8_t to, uint32_t sec
   // Once per percent, so a 10% rise counts for as much as ten 1% rises.
   for (uint8_t p = from; p < to; p++) {
     uint16_t *speed = &model->speed[p / 10];
+    // A single anomalous reading must not dominate established history.
+    if (*speed && (sample > 4u * *speed || sample * 4u < *speed)) {
+      continue;
+    }
     *speed = *speed ? (3 * (uint32_t)*speed + sample + 2) / 4 : sample;
   }
 }
@@ -93,41 +104,21 @@ bool charge_model_update(ChargeModel *model, uint8_t percent, bool charging, uin
   return true;
 }
 
-// Speed for a bucket, or for the nearest measured one, preferring those below.
-static uint16_t prv_speed(const ChargeModel *model, int bucket, bool *measured) {
-  *measured = model->speed[bucket] != 0;
-  for (int b = bucket; b >= 0; b--) {
-    if (model->speed[b]) {
-      return model->speed[b];
-    }
-  }
-  for (int b = bucket + 1; b < CHARGE_MODEL_BUCKETS; b++) {
-    if (model->speed[b]) {
-      return model->speed[b];
-    }
-  }
-  return 0;
-}
-
 ChargeEstimate charge_model_estimate(const ChargeModel *model, uint8_t percent, uint32_t now) {
   ChargeEstimate estimate = { .known = true };
   uint32_t tenths = 0;
   for (int p = percent; p < 100; p++) {
-    bool measured;
-    const uint16_t speed = prv_speed(model, p / 10, &measured);
+    const uint16_t speed = model->speed[p / 10];
     if (!speed) {
+      // A top-up near full tells us nothing about the fast part of a charge.
       return (ChargeEstimate) { .known = false };
-    }
-    if (!measured) {
-      estimate.lower_bound = true;
     }
     tenths += speed;
   }
   // Count down between rises, but never past the next expected one.
   if (percent < 100 && model->charging && model->step && model->percent == percent &&
       now > model->rise_time) {
-    bool measured;
-    uint32_t limit = (uint32_t)prv_speed(model, percent / 10, &measured) * model->step;
+    uint32_t limit = (uint32_t)model->speed[percent / 10] * model->step;
     if (limit > tenths) {
       limit = tenths;
     }
