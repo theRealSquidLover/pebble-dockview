@@ -6,7 +6,6 @@
 #include "phone.h"
 #include "rotated.h"
 #include "settings.h"
-#include "settings_window.h"
 #include "time_font.h"
 
 // Full-screen clock shown while the watch charges.
@@ -215,14 +214,6 @@ static void phone_settings_handler(int font, int return_minutes) {
   layer_mark_dirty(s_canvas);
 }
 
-static void select_handler(ClickRecognizerRef recognizer, void *context) {
-  settings_window_push();
-}
-
-static void click_config(void *context) {
-  window_single_click_subscribe(BUTTON_ID_SELECT, select_handler);
-}
-
 static void window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   s_canvas = layer_create(layer_get_bounds(root));
@@ -251,7 +242,6 @@ int main(void) {
     .load = window_load,
     .unload = window_unload,
   });
-  window_set_click_config_provider(s_window, click_config);
   s_orientation = orientation_subscribe(orientation_handler);
   // Not animated: rotated_draw() needs the window at its final position.
   window_stack_push(s_window, false);

@@ -16,7 +16,7 @@ void settings_set_font(int font) {
 }
 
 void settings_set_return_minutes(int minutes) {
-  static const uint8_t CHOICES[] = SETTINGS_RETURN_CHOICES;
+  static const uint8_t CHOICES[] = { 1, 2, 5, 10, 30, 0 };
   for (size_t i = 0; i < ARRAY_LENGTH(CHOICES); i++) {
     if (CHOICES[i] == minutes) {
       persist_write_int(SETTING_RETURN_MINUTES_KEY, minutes);
