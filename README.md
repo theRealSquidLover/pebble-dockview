@@ -1,11 +1,12 @@
 # DockView
 
-A charging clock for the Pebble Time 2 (`emery`), in the spirit of iPhone
-StandBy. Put the watch on its charger and a full-screen clock with the charge
+A charging clock for the Pebble Time 2 (`emery`) and Pebble Round 2 (`gabbro`),
+in the spirit of iPhone StandBy. Put the watch on its charger and a full-screen clock with the charge
 level and time until full opens; take it off and the clock closes.
 
 ![DockView with the watch on its side](screenshot-sideways.png)
 ![DockView with the watch upright](screenshot.png)
+![DockView on a Pebble Round 2](screenshot-round.png)
 
 ## How it works
 
@@ -34,12 +35,15 @@ own narrow font, because the others are too wide to fit at a readable size. See
 ### Turning with the watch
 
 The clock turns so that it reads upright however the watch is docked, and with
-larger digits when the watch is on its side. `src/c/orientation.c` works
+larger digits when a Time 2 is on its side. `src/c/orientation.c` works
 out which edge is up from gravity. Lying flat gives no direction, so the clock
 keeps the way it was last turned.
 
 Pebble has no sideways drawing for apps, so `src/c/rotated.c` draws the scene
 normally, copies it out of the frame buffer and writes it back turned.
+
+The Round 2 has one layout for every direction, with the time across the middle
+where the screen is widest.
 
 ### Coming back while charging
 
@@ -84,7 +88,10 @@ Checked in the SDK 4.44 `emery` emulator: opens on plug-in, switches to
 charging speeds survive a restart. The worker did not start again by itself
 after an emulator restart until DockView was opened; a real watch may differ.
 
-Checked on a real watch: installing opens the clock, and it turns with the watch.
+The Round 2 has only been checked in the SDK 4.44 `gabbro` emulator: every font
+in every direction, the settings menu, opening on plug-in and closing on unplug.
+
+Checked on a real Time 2: installing opens the clock, and it turns with the watch.
 PebbleOS also shows its own "Charging" pop-up on plug-in, which covers the clock
 until you clear it by hand. The emulator's firmware doesn't include the pop-up.
 Not checked yet: how close the time until full is over a whole charge.
@@ -100,7 +107,7 @@ On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) and Python 3
 ./tools/setup.sh
 source .venv/bin/activate
 pebble build
-pebble install --emulator emery     # or: --phone <phone IP address>
+pebble install --emulator emery     # or: gabbro, or --phone <phone IP address>
 pebble emu-battery --emulator emery --percent 60 --charging
 ```
 

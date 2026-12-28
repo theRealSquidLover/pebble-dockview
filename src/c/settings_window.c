@@ -3,6 +3,10 @@
 #include "phone.h"
 #include "settings.h"
 
+// Round screens cut off the ends of rows, so everything stays near the middle.
+#define HEADER_MARGIN PBL_IF_ROUND_ELSE(40, 8)
+#define TEXT_ALIGNMENT PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft)
+
 static const uint8_t MINUTES[] = SETTINGS_RETURN_CHOICES;
 
 static Window *s_window;
@@ -25,8 +29,8 @@ static void prv_draw_header(GContext *ctx, const Layer *cell, uint16_t section, 
   graphics_context_set_text_color(ctx, GColorLightGray);
   graphics_draw_text(ctx, "While charging, reopen the clock after",
                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                     GRect(8, 0, bounds.size.w - 16, bounds.size.h),
-                     GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);
+                     GRect(HEADER_MARGIN, 0, bounds.size.w - 2 * HEADER_MARGIN, bounds.size.h),
+                     GTextOverflowModeWordWrap, TEXT_ALIGNMENT, NULL);
 }
 
 static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
@@ -39,9 +43,11 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
     snprintf(text, sizeof(text), "Never");
   }
   graphics_draw_text(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(8, 1, bounds.size.w - 48, 30),
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-  const GPoint mark = GPoint(bounds.size.w - 20, bounds.size.h / 2);
+                     PBL_IF_ROUND_ELSE(GRect(0, 1, bounds.size.w, 30),
+                                       GRect(8, 1, bounds.size.w - 48, 30)),
+                     GTextOverflowModeTrailingEllipsis, TEXT_ALIGNMENT, NULL);
+  const GPoint mark = GPoint(PBL_IF_ROUND_ELSE(bounds.size.w / 2 + 52, bounds.size.w - 20),
+                             bounds.size.h / 2);
   graphics_context_set_stroke_width(ctx, 2);
   graphics_context_set_stroke_color(ctx, menu_cell_layer_is_highlighted(cell) ? GColorBlack
                                                                                : GColorWhite);
