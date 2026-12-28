@@ -2,7 +2,7 @@
 
 A charging clock for the Pebble Time 2 (`emery`), in the spirit of iPhone
 StandBy. Put the watch on its charger and a full-screen clock with the charge
-level opens; take it off and the clock closes.
+level and time until full opens; take it off and the clock closes.
 
 ![DockView while charging](screenshot.png)
 
@@ -15,15 +15,34 @@ level opens; take it off and the clock closes.
   opened it.
 - Back closes the clock, and it stays closed until the next time you dock.
 
+- `common/charge_model.c` estimates the time until full, and is built into both.
+
+### Time until full
+
+PebbleOS only tells apps the percentage, so the worker times each rise and
+remembers the charging speed for every tenth of the battery. The clock shows:
+
+- "Estimating..." until it has timed a rise. The first rise of a charge only
+  starts the timing, so this takes two.
+- "Over 40 min left" while part of the range ahead has never been measured.
+  Batteries slow down as they fill, so the real time is probably longer.
+- "About 40 min left" once past charges cover the whole range ahead.
+
+`tests/run.sh` checks the estimate on simulated charges with the computer's C
+compiler.
+
 Pebble runs one background worker at a time, so DockView can't share the watch
 with another app that uses one.
 
 ## Status
 
 Checked in the SDK 4.44 `emery` emulator: opens on plug-in, switches to
-"Charged" at 100%, closes on unplug, opens again on the next plug-in.
+"Charged" at 100%, closes on unplug, opens again on the next plug-in. Learned
+charging speeds survive a restart. The worker did not start again by itself
+after an emulator restart until DockView was opened; a real watch may differ.
 
-Not checked, because it needs a real watch: PebbleOS shows its own "Charging"
+Not checked, because it needs a real watch: how close the estimate is on a real
+charge, and the system pop-up. PebbleOS shows its own "Charging"
 pop-up on plug-in, and the emulator's firmware doesn't include it. It may cover
 the clock until dismissed. DockView logs `in_focus=0` when something covers it
 and `in_focus=1` when it is visible again (`pebble logs`).
