@@ -62,5 +62,24 @@ function testSettings() {
   check(JSON.stringify(sent[9].msg) === '{"LightMode":0}');
   handlers.appmessage({payload: {Font: 1, ReturnMinutes: 0, LightMode: 0}});
   check(!timers[5000] && settings.LightMode === 0);
+  // Reopening the page before a save is confirmed must not open a second page.
+  handlers.showConfiguration();
+  timers[1500]();
+  handlers.webviewclosed({response: '{"Font":2,"ReturnMinutes":0}'});
+  var failLate = timers[5000];
+  html = null;
+  handlers.showConfiguration();
+  failLate();
+  check(html === null);
+  timers[1500]();
+  check(html.indexOf('Last save unconfirmed') >= 0 && !timers[5000]);
+  html = null;
+  failLate();
+  sent[sent.length - 2].fail();
+  check(html === null);
+  // The next page no longer mentions it.
+  handlers.showConfiguration();
+  timers[1500]();
+  check(html.indexOf('Last save unconfirmed') < 0);
   return 'settings ok';
 }

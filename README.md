@@ -84,6 +84,8 @@ Once the remaining bands are known, the clock shows an approximate time.
 The worker ignores the first five minutes and times stretches of at least five
 minutes. A one-minute timer checks for clock jumps while charging. A gap over
 90 seconds or a backwards jump restarts the current measurement.
+A measurement more than four times faster or slower than the learned speed is
+ignored, unless three in a row agree; then they replace it.
 
 To start over, open DockView, check “Clear learned charging times” in phone
 settings, save and confirm. This keeps your font and reopen interval.
@@ -135,7 +137,7 @@ lists the SHA-256 checksum.
 
 ## Build
 
-On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) 0.10.9 and Python 3.13.18 already installed:
+On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) 0.13.17 and Python 3.13.18 already installed:
 
 ```sh
 ./tools/setup.sh
@@ -145,7 +147,8 @@ pebble install --emulator emery     # or: gabbro, or --phone <phone IP address>
 pebble emu-battery --emulator emery --percent 60 --charging
 ```
 
-`tools/setup.sh` installs exact versions checked against SHA-256 hashes. To
+`tools/setup.sh` installs exact versions checked against SHA-256 hashes. It
+replaces `.venv`, and can be run again if it fails partway. To
 change the pinned Python packages, edit `tools/*.in` and run, for each file:
 
 ```sh

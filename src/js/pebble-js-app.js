@@ -162,13 +162,21 @@ function askWatch() {
 Pebble.addEventListener('ready', askWatch);
 
 function showPage(status) {
+  if (pending) {
+    // The page was reopened before the last save was confirmed. Say so here,
+    // because opening a second page later would discard what is being edited.
+    clearTimeout(verificationTimer);
+    pending = null;
+    status = 'Last save unconfirmed. Check your choices. ' + status;
+  }
   // Compare against the actual form, even if a newer reply arrives later.
   displayed = { Font: settings.Font, ReturnMinutes: settings.ReturnMinutes, LightMode: settings.LightMode };
   Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(page(status)));
 }
 
 function failedSave(changes) {
-  if (pending !== changes) return;
+  // If the page is about to open again, it reports this instead.
+  if (pending !== changes || openWhenAnswered) return;
   clearTimeout(verificationTimer);
   pending = null;
   showPage('Save unconfirmed. Open DockView on the watch and check your choices.');

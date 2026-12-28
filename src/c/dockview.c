@@ -46,10 +46,8 @@ static struct {
 } s_text;
 
 static void load_model(void) {
-  if (persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)) != sizeof(s_model) ||
-      s_model.version != CHARGE_MODEL_VERSION) {
-    charge_model_init(&s_model);
-  }
+  charge_model_restore(&s_model,
+                       persist_read_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)));
 }
 
 static void draw_text(GContext *ctx, const char *text, GRect box) {
@@ -109,7 +107,8 @@ static void update_text(void) {
   strftime(s_text.date, sizeof(s_text.date), "%A %e %b", t);
   const char *status = !s_battery.is_plugged ? "On battery"
                        : s_battery.is_charging ? "Charging"
-                                               : "Charged";
+                       : s_battery.charge_percent >= 100 ? "Charged"
+                                                         : "Plugged in";
   snprintf(s_text.battery, sizeof(s_text.battery), "%s %d%%", status, s_battery.charge_percent);
   format_estimate(s_text.estimate, sizeof(s_text.estimate), now);
 }
