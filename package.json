@@ -1,0 +1,21 @@
+{
+  "name": "dockview",
+  "author": "theRealSquidLover",
+  "version": "0.1.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "DockView",
+    "uuid": "939a5876-f306-429d-9723-cf0c2da26442",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["emery"],
+    "watchapp": {
+      "watchface": false
+    },
+    "resources": {
+      "media": []
+    }
+  }
+}
