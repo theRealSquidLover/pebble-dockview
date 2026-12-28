@@ -4,6 +4,18 @@
 
 #define FONT_KEY 4  // Keys 1 to 3 are used elsewhere; see common/ and orientation.c.
 
+#define LIGHT_MODE_KEY 5
+
+bool settings_light_mode(void) {
+  return persist_read_int(LIGHT_MODE_KEY) == 1;
+}
+
+void settings_set_light_mode(int enabled) {
+  if (enabled == 0 || enabled == 1) {
+    persist_write_int(LIGHT_MODE_KEY, enabled);
+  }
+}
+
 TimeFont settings_font(void) {
   const int font = persist_read_int(FONT_KEY);  // 0, the block font, if never set.
   return font >= 0 && font < TimeFontCount ? font : TimeFontBlock;

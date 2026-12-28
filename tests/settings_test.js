@@ -35,6 +35,33 @@ function testSettings() {
   check(!!timers[5000]);
   handlers.appmessage({payload: {ResetHistory: 1, Font: 1, ReturnMinutes: 0}});
   check(!timers[5000]);
+  // Exercise the generated form, including unchecked switches omitted by :checked.
+  function submit(light) {
+    var doc = {forms: [{}], querySelectorAll: function () {
+      var selected = [{name: 'Font', value: '1'}, {name: 'ReturnMinutes', value: '0'}];
+      if (light) selected.push({name: 'LightMode', value: '1'});
+      return selected;
+    }};
+    var location = {search: ''};
+    var script = html.split('<script>')[1].split('</script>')[0];
+    new Function('document', 'location', script)(doc, location);
+    doc.forms[0].onsubmit({preventDefault: function () {}});
+    handlers.webviewclosed({response: location.href.split('#')[1]});
+  }
+  handlers.showConfiguration();
+  handlers.appmessage({payload: {Font: 1, ReturnMinutes: 0, WorkerRunning: 1}});
+  check(html.indexOf('name="LightMode" value="1" checked') < 0);
+  submit(true);
+  check(JSON.stringify(sent[7].msg) === '{"LightMode":1}');
+  handlers.appmessage({payload: {Font: 1, ReturnMinutes: 0, LightMode: 1}});
+  check(!timers[5000]);
+  handlers.showConfiguration();
+  handlers.appmessage({payload: {Font: 1, ReturnMinutes: 0, LightMode: 1}});
+  check(html.indexOf('name="LightMode" value="1" checked') >= 0);
+  submit(false);
+  check(JSON.stringify(sent[9].msg) === '{"LightMode":0}');
+  handlers.appmessage({payload: {Font: 1, ReturnMinutes: 0, LightMode: 0}});
+  check(!timers[5000] && settings.LightMode === 0);
   // Reopening the page before a save is confirmed must not open a second page.
   handlers.showConfiguration();
   timers[1500]();
