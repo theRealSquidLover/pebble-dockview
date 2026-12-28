@@ -26,6 +26,19 @@ static Orientation s_orientation;
 static TimeFont s_font;
 
 static struct {
+  GColor background, digits, secondary, track, charging;
+} s_palette;
+
+static void apply_palette(bool light) {
+  s_palette.background = light ? GColorWhite : GColorBlack;
+  s_palette.digits = light ? GColorBlack : GColorWhite;
+  s_palette.secondary = light ? GColorDarkGray : GColorLightGray;
+  s_palette.track = light ? GColorLightGray : GColorDarkGray;
+  s_palette.charging = light ? GColorFromRGB(0, 85, 0) : GColorGreen;
+  window_set_background_color(s_window, s_palette.background);
+}
+
+static struct {
   char time[8];
   char date[24];
   char battery[24];
@@ -102,7 +115,7 @@ static void update_text(void) {
 }
 
 static void draw_bar(GContext *ctx, GRect bar, GColor accent) {
-  graphics_context_set_fill_color(ctx, GColorDarkGray);
+  graphics_context_set_fill_color(ctx, s_palette.track);
   graphics_fill_rect(ctx, bar, BAR_HEIGHT / 2, GCornersAll);
   bar.size.w = bar.size.w * s_battery.charge_percent / 100;
   graphics_context_set_fill_color(ctx, accent);
@@ -118,10 +131,10 @@ static void draw_layout(GContext *ctx, int16_t x, GSize size, GColor accent) {
   const int16_t time_width = 228;
   const int16_t bar_margin = 45;
 
-  graphics_context_set_text_color(ctx, GColorLightGray);
+  graphics_context_set_text_color(ctx, s_palette.secondary);
   draw_text(ctx, s_text.date, GRect(x, 32, w, 30));
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_context_set_text_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, s_palette.digits);
+  graphics_context_set_text_color(ctx, s_palette.digits);
   time_font_draw(ctx, s_text.time, GRect(x + (w - time_width) / 2, 70, time_width, 88), s_font);
   draw_bar(ctx, GRect(x + bar_margin, 169, w - 2 * bar_margin, BAR_HEIGHT), accent);
   graphics_context_set_text_color(ctx, accent);
@@ -139,10 +152,10 @@ static void draw_layout(GContext *ctx, int16_t x, GSize size, GColor accent) {
   const int16_t time_height = sideways ? 104 : 96;
   const int16_t y = 12 + time_height;
 
-  graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_context_set_text_color(ctx, GColorWhite);
+  graphics_context_set_fill_color(ctx, s_palette.digits);
+  graphics_context_set_text_color(ctx, s_palette.digits);
   time_font_draw(ctx, s_text.time, GRect(x, 12, w, time_height), s_font);
-  graphics_context_set_text_color(ctx, GColorLightGray);
+  graphics_context_set_text_color(ctx, s_palette.secondary);
   draw_text(ctx, s_text.date, GRect(x, y + 2, w, 30));
   draw_bar(ctx, GRect(x + BAR_MARGIN, y + 37, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
 
@@ -165,9 +178,9 @@ static void draw_layout(GContext *ctx, int16_t x, GSize size, GColor accent) {
 
 static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
   const int16_t x = -offset_x;
-  const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
+  const GColor accent = s_battery.is_plugged ? s_palette.charging : s_palette.secondary;
 
-  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_context_set_fill_color(ctx, s_palette.background);
   graphics_fill_rect(ctx, GRect(x, 0, size.w, size.h), 0, GCornerNone);
 
   draw_layout(ctx, x, size, accent);
@@ -236,10 +249,14 @@ static void refresh_after_save(void *context) {
   if (s_canvas) layer_mark_dirty(s_canvas);
 }
 
-static void phone_settings_handler(int font, int return_minutes) {
+static void phone_settings_handler(int font, int return_minutes, int light_mode) {
   settings_set_font(font);
   settings_set_return_minutes(return_minutes);
-  if ((font >= 0 || return_minutes >= 0) &&
+  settings_set_light_mode(light_mode);
+  const bool light = settings_light_mode();
+  apply_palette(light);
+  if ((font >= 0 || return_minutes >= 0 || light_mode >= 0) &&
+      (light_mode < 0 || light_mode == light) &&
       (font < 0 || font == (int)settings_font()) &&
       (return_minutes < 0 || return_minutes == settings_return_minutes())) {
     s_saved_until = time(NULL) + 3;
@@ -276,7 +293,7 @@ int main(void) {
   load_model();
   s_font = settings_font();
   s_window = window_create();
-  window_set_background_color(s_window, GColorBlack);
+  apply_palette(settings_light_mode());
   window_set_window_handlers(s_window, (WindowHandlers) {
     .load = window_load,
     .unload = window_unload,
