@@ -1,7 +1,7 @@
 {
   "name": "dockview",
   "author": "theRealSquidLover",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "keywords": [
     "pebble-app"
   ],
@@ -22,6 +22,12 @@
     },
     "resources": {
       "media": [
+        {
+          "menuIcon": true,
+          "type": "png",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/dockview.png"
+        },
         {
           "type": "font",
           "name": "FONT_MONO_86",

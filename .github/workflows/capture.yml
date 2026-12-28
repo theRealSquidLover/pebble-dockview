@@ -1,4 +1,4 @@
-name: Check DockView install
+name: Capture display previews
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/ci-bootstrap.txt
           ./tools/setup.sh
 
-      - name: Install then dock
+      - name: Capture sample states
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
@@ -58,15 +58,42 @@ jobs:
           export LD_LIBRARY_PATH="/tmp/dock-libs/usr/lib/x86_64-linux-gnu:/tmp/dock-libs/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH"
           ldd "$(command -v qemu-pebble)" | grep "not found" || true
           qemu-pebble --version
-          pebble build
-          for platform in emery gabbro; do
-            timeout 75 pebble emu-battery --emulator "$platform" --percent 74
+          cp src/c/dockview.c /tmp/source.c
+          for layout in upright round sideways light roundlight; do
+            platform=emery
+            if [[ "$layout" == round* ]]; then platform=gabbro; fi
+            python - "$layout" <<'PY'
+          import sys
+          from pathlib import Path
+          layout = sys.argv[1]
+          s = Path('/tmp/source.c').read_text()
+          s = s.replace("const bool seen = persist_exists(LAUNCHED_KEY);", "const bool seen = true;")
+          s = s.replace("  s_window = window_create();", "  settings_set_light_mode(%d);\n  s_window = window_create();" % int('light' in layout))
+          s = s.replace('  update_text();', '''
+            s_orientation = %s;
+            s_worker_missing = false;
+            s_battery = (BatteryChargeState){.charge_percent = %d, .is_charging = true, .is_plugged = true};
+            charge_model_init(&s_model);
+            s_model.speed[8] = 1000;
+            s_model.speed[9] = 1600;
+            update_text();
+            strcpy(s_text.time, "18:41");
+            strcpy(s_text.date, "Monday 28 Dec");''' %
+            ('OrientationRightUp' if layout=='sideways' else 'OrientationTopUp', 61 if layout.startswith('round') else 85))
+          Path('src/c/dockview.c').write_text(s)
+          PY
+            pebble build > /tmp/compile.log || { tail /tmp/compile.log; exit 1; }
             timeout 70 pebble install --emulator "$platform"
-            for state in installed docked unplugged; do
-              if [ "$state" = docked ]; then pebble emu-battery --emulator "$platform" --percent 74 --charging; fi
-              if [ "$state" = unplugged ]; then pebble emu-battery --emulator "$platform" --percent 73; fi
-              sleep 4
-              timeout 20 pebble screenshot --no-open --emulator "$platform" capture.png
-              echo "SHOT-${platform}_$state=$(base64 -w0 capture.png)"
-            done
+            sleep 4
+            timeout 30 pebble screenshot --no-open --emulator "$platform" "$layout.png"
+            echo "SHOT-$layout=$(base64 -w0 "$layout.png")"
+            if [ "$layout" = upright ]; then
+              i=0
+              for key in back select down down down down down down down down down down; do
+                pebble emu-button --emulator "$platform" click "$key"
+                sleep 1
+                timeout 20 pebble screenshot --no-open --emulator "$platform" menu.png
+                echo "SHOT-menu_$((++i))=$(base64 -w0 menu.png)"
+              done
+            fi
           done
