@@ -1,13 +1,12 @@
 #include "settings_window.h"
 
-#include "../../common/messages.h"
-#include "../../common/settings.h"
+#include "phone.h"
+#include "settings.h"
 
-static const uint8_t MINUTES[] = { 1, 2, 5, 10, 30, 0 };
+static const uint8_t MINUTES[] = SETTINGS_RETURN_CHOICES;
 
 static Window *s_window;
 static MenuLayer *s_menu;
-static int s_minutes;
 
 static uint16_t prv_num_rows(MenuLayer *menu, uint16_t section, void *context) {
   return ARRAY_LENGTH(MINUTES);
@@ -47,7 +46,7 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
   graphics_context_set_stroke_color(ctx, menu_cell_layer_is_highlighted(cell) ? GColorBlack
                                                                                : GColorWhite);
   graphics_draw_circle(ctx, mark, 7);
-  if (minutes == s_minutes) {
+  if (minutes == settings_return_minutes()) {
     graphics_context_set_fill_color(ctx, menu_cell_layer_is_highlighted(cell) ? GColorBlack
                                                                                : GColorWhite);
     graphics_fill_circle(ctx, mark, 4);
@@ -55,10 +54,8 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
 }
 
 static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
-  s_minutes = MINUTES[index->row];
-  persist_write_int(SETTING_RETURN_MINUTES_KEY, s_minutes);
-  AppWorkerMessage message = { 0 };
-  app_worker_send_message(MessageSettingsChanged, &message);
+  settings_set_return_minutes(MINUTES[index->row]);
+  phone_send_settings();
   // Not animated: see main() in dockview.c.
   window_stack_pop(false);
 }
@@ -79,9 +76,8 @@ static void prv_load(Window *window) {
   menu_layer_set_click_config_onto_window(s_menu, window);
   layer_add_child(root, menu_layer_get_layer(s_menu));
 
-  s_minutes = settings_return_minutes();
   for (uint16_t row = 0; row < ARRAY_LENGTH(MINUTES); row++) {
-    if (MINUTES[row] == s_minutes) {
+    if (MINUTES[row] == settings_return_minutes()) {
       menu_layer_set_selected_index(s_menu, MenuIndex(0, row), MenuRowAlignCenter, false);
     }
   }

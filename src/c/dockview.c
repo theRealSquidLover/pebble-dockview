@@ -2,10 +2,12 @@
 
 #include "../../common/charge_model.h"
 #include "../../common/messages.h"
-#include "big_digits.h"
 #include "orientation.h"
+#include "phone.h"
 #include "rotated.h"
+#include "settings.h"
 #include "settings_window.h"
+#include "time_font.h"
 
 // Full-screen clock shown while the watch charges.
 
@@ -18,6 +20,7 @@ static BatteryChargeState s_battery;
 static bool s_auto_launched;
 static ChargeModel s_model;
 static Orientation s_orientation;
+static TimeFont s_font;
 
 static struct {
   char time[8];
@@ -110,7 +113,8 @@ static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
   const int16_t y = 12 + time_height;
 
   graphics_context_set_fill_color(ctx, GColorWhite);
-  big_digits_draw(ctx, s_text.time, GRect(x, 12, w, time_height));
+  graphics_context_set_text_color(ctx, GColorWhite);
+  time_font_draw(ctx, s_text.time, GRect(x, 12, w, time_height), s_font);
   graphics_context_set_text_color(ctx, GColorLightGray);
   draw_text(ctx, s_text.date, GRect(x, y + 2, w, 30));
   draw_bar(ctx, GRect(x + BAR_MARGIN, y + 37, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
@@ -175,6 +179,13 @@ static void focus_handler(bool in_focus) {
   APP_LOG(APP_LOG_LEVEL_INFO, "app: in_focus=%d", in_focus);
 }
 
+static void phone_settings_handler(int font, int return_minutes) {
+  settings_set_font(font);
+  settings_set_return_minutes(return_minutes);
+  s_font = settings_font();
+  layer_mark_dirty(s_canvas);
+}
+
 static void select_handler(ClickRecognizerRef recognizer, void *context) {
   settings_window_push();
 }
@@ -204,6 +215,7 @@ int main(void) {
 
   s_battery = battery_state_service_peek();
   load_model();
+  s_font = settings_font();
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
   window_set_window_handlers(s_window, (WindowHandlers) {
@@ -219,6 +231,7 @@ int main(void) {
   battery_state_service_subscribe(battery_handler);
   app_focus_service_subscribe(focus_handler);
   app_worker_message_subscribe(worker_message_handler);
+  phone_init(phone_settings_handler);
 
   app_event_loop();
 
@@ -231,4 +244,5 @@ int main(void) {
   battery_state_service_unsubscribe();
   tick_timer_service_unsubscribe();
   window_destroy(s_window);
+  time_font_unload();
 }

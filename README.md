@@ -17,8 +17,19 @@ level and time until full opens; take it off and the clock closes.
 - Back closes the clock. If the watch is still charging and nobody has moved it
   for a while, `worker_src/c/idle_return.c` opens the clock again.
 - Select opens a setting for how long that takes: 1, 2 (the default), 5, 10 or 30
-  minutes, or never.
+  minutes, or never. The same setting is on the phone, and the last change wins.
 - `common/charge_model.c` estimates the time until full, and is built into both.
+
+### Settings on the phone
+
+DockView's settings page in the Pebble phone app has the clock font (Block, Mono
+or Serif) and the return time. `src/js/pebble-js-app.js` builds the page and
+loads nothing from the internet. The settings live on the watch; the phone asks
+for them before showing the page.
+
+The font applies to the time in both layouts. The smaller lines stay in Pebble's
+own narrow font, because the others are too wide to fit at a readable size. See
+[resources/fonts](resources/fonts/README.md) for sources and licences.
 
 ### Turning with the watch
 

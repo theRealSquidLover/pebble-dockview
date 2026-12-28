@@ -4,7 +4,8 @@
 #
 # This replaces `pebble sdk install`, which does not check the downloads'
 # hashes on its fallback server and runs `npm install` on version ranges. The
-# npm packages only bundle phone-side JavaScript, which this app has none of.
+# npm packages only combine several phone-side JavaScript files into one, and
+# this app has a single file.
 set -euo pipefail
 
 SDK_VERSION=4.44

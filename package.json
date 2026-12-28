@@ -2,20 +2,57 @@
   "name": "dockview",
   "author": "theRealSquidLover",
   "version": "0.1.0",
-  "keywords": ["pebble-app"],
+  "keywords": [
+    "pebble-app"
+  ],
   "private": true,
   "dependencies": {},
   "pebble": {
     "displayName": "DockView",
     "uuid": "939a5876-f306-429d-9723-cf0c2da26442",
     "sdkVersion": "3",
-    "enableMultiJS": true,
-    "targetPlatforms": ["emery"],
+    "enableMultiJS": false,
+    "targetPlatforms": [
+      "emery"
+    ],
     "watchapp": {
       "watchface": false
     },
     "resources": {
-      "media": []
-    }
+      "media": [
+        {
+          "type": "font",
+          "name": "FONT_MONO_86",
+          "file": "fonts/Inconsolata-Bold.ttf",
+          "characterRegex": "[0-9:]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_MONO_100",
+          "file": "fonts/Inconsolata-Bold.ttf",
+          "characterRegex": "[0-9:]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_SERIF_75",
+          "file": "fonts/NotoSerif-Bold.ttf",
+          "characterRegex": "[0-9:]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_SERIF_88",
+          "file": "fonts/NotoSerif-Bold.ttf",
+          "characterRegex": "[0-9:]"
+        }
+      ]
+    },
+    "capabilities": [
+      "configurable"
+    ],
+    "messageKeys": [
+      "Font",
+      "ReturnMinutes",
+      "RequestSettings"
+    ]
   }
 }
