@@ -41,21 +41,29 @@ int main(void) {
   uint32_t now = 1000000;
   ChargeModel m;
 
-  // Nothing is known until two rises have been seen.
+  // The jump after plug-in is not learned from, nor are the first rises.
   charge_model_init(&m);
-  CHECK(!charge_model_estimate(&m, 40, now).known);
+  CHECK(!charge_model_estimate(&m, 78, now).known);
+  charge_model_update(&m, 78, true, now);
+  for (int p = 79; p <= 81; p++) charge_model_update(&m, p, true, now += 25);
+  CHECK(!charge_model_estimate(&m, 81, now).known);
+
+  // Then speeds are averaged over at least five minutes, even if rises are uneven.
+  charge_model_init(&m);
   charge_model_update(&m, 40, true, now);
-  charge_model_update(&m, 41, true, now += 7);
-  CHECK(!charge_model_estimate(&m, 41, now).known);
-  charge_model_update(&m, 42, true, now += 60);
-  ChargeEstimate e = charge_model_estimate(&m, 42, now);
-  CHECK(e.known && e.lower_bound && e.seconds == 58 * 60);
+  charge_model_update(&m, 41, true, now += 300);
+  for (int p = 42; p <= 46; p++) {
+    CHECK(!charge_model_estimate(&m, p - 1, now).known);
+    charge_model_update(&m, p, true, now += p % 2 ? 90 : 40);
+  }
+  ChargeEstimate e = charge_model_estimate(&m, 46, now);
+  CHECK(e.known && e.lower_bound && e.seconds == 54 * 60);
   // It counts down between rises, and stops at the next expected one.
-  CHECK(charge_model_estimate(&m, 42, now + 30).seconds == 58 * 60 - 30);
-  CHECK(charge_model_estimate(&m, 42, now + 5000).seconds == 57 * 60);
+  CHECK(charge_model_estimate(&m, 46, now + 30).seconds == 54 * 60 - 30);
+  CHECK(charge_model_estimate(&m, 46, now + 5000).seconds == 53 * 60);
   // A repeated reading changes nothing; a drop restarts the timing.
-  CHECK(!charge_model_update(&m, 42, true, now + 5));
-  CHECK(charge_model_update(&m, 41, true, now + 5) && m.step == 0);
+  CHECK(!charge_model_update(&m, 46, true, now + 5));
+  CHECK(charge_model_update(&m, 45, true, now + 5) && m.step == 0 && m.timed_since == 0);
 
   // After one full charge, the next one is estimated well, slow-down included.
   for (int step = 1; step <= 10; step += 9) {
@@ -64,8 +72,9 @@ int main(void) {
     const uint32_t worst = charge(&m, 23, step, &now);
     printf("%d%% steps: worst error on second charge %u s of %u s\n", step,
            (unsigned)worst, (unsigned)true_remaining(23));
-    // The level can be up to one step above the reading when charging starts.
-    CHECK(worst <= (uint32_t)step * 60);
+    // Stretches that cross into a slower tenth blur the two by up to 5 minutes,
+    // and the level can be up to one step above the first reading.
+    CHECK(worst <= (step == 1 ? 300 : 600));
   }
 
   // Clock jumps, forwards or backwards, don't disturb what was learned.

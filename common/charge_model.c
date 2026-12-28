@@ -2,9 +2,15 @@
 
 #include <string.h>
 
+// The level jumps when power is connected, because the battery's voltage does.
+// Rises are not timed until it has had this many seconds to settle.
+#define SETTLE_SECONDS (5 * 60)
+// Single rises are uneven, so each speed is averaged over at least this long.
+#define MIN_TIMED_SECONDS (5 * 60)
+
 // Speeds outside this range, in tenths of a second per percent, come from clock
-// changes or battery readings settling, not from charging.
-#define MIN_SPEED (10 * 10)
+// changes, not from charging.
+#define MIN_SPEED (20 * 10)
 #define MAX_SPEED (3600 * 10)
 
 void charge_model_init(ChargeModel *model) {
@@ -27,6 +33,19 @@ static void prv_learn(ChargeModel *model, uint8_t from, uint8_t to, uint32_t sec
   }
 }
 
+// Ends the stretch being timed if it is long enough to learn from.
+static void prv_finish_stretch(ChargeModel *model, uint8_t percent, uint32_t now) {
+  if (!model->timed_since) {
+    return;
+  }
+  if (now < model->timed_since) {  // The clock was set back.
+    model->timed_since = 0;
+  } else if (now - model->timed_since >= MIN_TIMED_SECONDS) {
+    prv_learn(model, model->timed_from, percent, now - model->timed_since);
+    model->timed_since = 0;
+  }
+}
+
 bool charge_model_update(ChargeModel *model, uint8_t percent, bool charging, uint32_t now) {
   if (percent > 100) {
     percent = 100;
@@ -34,30 +53,43 @@ bool charge_model_update(ChargeModel *model, uint8_t percent, bool charging, uin
   if (!charging) {
     const bool changed = model->charging;
     // Reaching full can end charging in the same reading as the last rise.
-    if (changed && percent == 100 && model->step && model->percent < 100 &&
-        now > model->rise_time) {
-      prv_learn(model, model->percent, percent, now - model->rise_time);
+    if (changed && percent == 100 && model->percent < 100) {
+      prv_finish_stretch(model, percent, now);
     }
     model->charging = false;
     model->step = 0;
+    model->timed_since = 0;
     return changed;
   }
-  if (!model->charging || percent < model->percent) {
+  if (!model->charging) {
     model->charging = true;
     model->percent = percent;
+    model->start_time = now;
     model->step = 0;
+    model->timed_since = 0;
     return true;
   }
   if (percent == model->percent) {
     return false;
   }
-  // The first rise only starts the timing: charging began partway through it.
-  if (model->step && now > model->rise_time) {
-    prv_learn(model, model->percent, percent, now - model->rise_time);
+  if (percent < model->percent) {
+    model->percent = percent;
+    model->step = 0;
+    model->timed_since = 0;
+    return true;
   }
+  prv_finish_stretch(model, percent, now);
   model->step = percent - model->percent;
   model->percent = percent;
   model->rise_time = now;
+  if (now < model->start_time) {
+    model->start_time = now;
+  }
+  // Stretches start at a rise, because only then is the exact level known.
+  if (!model->timed_since && now - model->start_time >= SETTLE_SECONDS) {
+    model->timed_from = percent;
+    model->timed_since = now;
+  }
   return true;
 }
 

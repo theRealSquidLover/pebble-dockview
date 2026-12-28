@@ -31,9 +31,8 @@ static void load_model(void) {
   }
 }
 
-static void draw_centered(GContext *ctx, const char *text, const char *font_key,
-                          GRect box) {
-  graphics_draw_text(ctx, text, fonts_get_system_font(font_key), box,
+static void draw_text(GContext *ctx, const char *text, GRect box) {
+  graphics_draw_text(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), box,
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
 
@@ -98,38 +97,35 @@ static void draw_bar(GContext *ctx, GRect bar, GColor accent) {
 static void draw_scene(GContext *ctx, GSize size, int16_t offset_x) {
   const int16_t x = -offset_x;
   const int16_t w = size.w;
-  const int16_t mid = size.h / 2;
   const GColor accent = s_battery.is_plugged ? GColorGreen : GColorLightGray;
 
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(x, 0, w, size.h), 0, GCornerNone);
 
-  if (w > size.h) {
-    graphics_context_set_fill_color(ctx, GColorWhite);
-    big_digits_draw(ctx, s_text.time, GRect(x, 12, w, 104));
-    graphics_context_set_text_color(ctx, GColorLightGray);
-    draw_centered(ctx, s_text.date, FONT_KEY_GOTHIC_24_BOLD, GRect(x, 118, w, 30));
-    draw_bar(ctx, GRect(x + BAR_MARGIN, 153, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
-    char line[48];
-    if (s_text.estimate[0]) {
-      snprintf(line, sizeof(line), "%d%%  %s", s_battery.charge_percent, s_text.estimate);
-    } else {
-      snprintf(line, sizeof(line), "%s", s_text.battery);
-    }
-    graphics_context_set_text_color(ctx, accent);
-    draw_centered(ctx, line, FONT_KEY_GOTHIC_24_BOLD, GRect(x, 163, w, 30));
-    return;
-  }
+  // Both layouts use the same digits, text font and order.
+  const bool sideways = w > size.h;
+  const int16_t time_height = sideways ? 104 : 96;
+  const int16_t y = 12 + time_height;
 
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  big_digits_draw(ctx, s_text.time, GRect(x, 12, w, time_height));
   graphics_context_set_text_color(ctx, GColorLightGray);
-  draw_centered(ctx, s_text.date, FONT_KEY_GOTHIC_24_BOLD, GRect(x, mid - 92, w, 30));
-  graphics_context_set_text_color(ctx, GColorWhite);
-  draw_centered(ctx, s_text.time, FONT_KEY_LECO_60_NUMBERS_AM_PM, GRect(x, mid - 56, w, 66));
-  draw_bar(ctx, GRect(x + BAR_MARGIN, mid + 30, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
+  draw_text(ctx, s_text.date, GRect(x, y + 2, w, 30));
+  draw_bar(ctx, GRect(x + BAR_MARGIN, y + 37, w - 2 * BAR_MARGIN, BAR_HEIGHT), accent);
+
   graphics_context_set_text_color(ctx, accent);
-  draw_centered(ctx, s_text.battery, FONT_KEY_GOTHIC_24, GRect(x, mid + 42, w, 30));
-  graphics_context_set_text_color(ctx, GColorWhite);
-  draw_centered(ctx, s_text.estimate, FONT_KEY_GOTHIC_24_BOLD, GRect(x, mid + 68, w, 30));
+  const GRect line = GRect(x, y + 47, w, 30);
+  if (!sideways) {
+    draw_text(ctx, s_text.battery, line);
+    draw_text(ctx, s_text.estimate, GRect(x, y + 75, w, 30));
+  } else if (s_text.estimate[0]) {
+    // One line has to do for both.
+    char text[48];
+    snprintf(text, sizeof(text), "%d%%  %s", s_battery.charge_percent, s_text.estimate);
+    draw_text(ctx, text, line);
+  } else {
+    draw_text(ctx, s_text.battery, line);
+  }
 }
 
 static void canvas_update(Layer *layer, GContext *ctx) {

@@ -20,8 +20,8 @@ level and time until full opens; take it off and the clock closes.
 
 ### Turning with the watch
 
-The clock turns so that it reads upright however the watch is docked, and uses
-much larger digits when the watch is on its side. `src/c/orientation.c` works
+The clock turns so that it reads upright however the watch is docked, and with
+larger digits when the watch is on its side. `src/c/orientation.c` works
 out which edge is up from gravity. Lying flat gives no direction, so the clock
 keeps the way it was last turned.
 
@@ -33,8 +33,10 @@ normally, copies it out of the frame buffer and writes it back turned.
 PebbleOS only tells apps the percentage, so the worker times each rise and
 remembers the charging speed for every tenth of the battery. The clock shows:
 
-- "Estimating..." until it has timed a rise. The first rise of a charge only
-  starts the timing, so this takes two.
+- "Estimating..." until it has a speed to go on, about 10 to 15 minutes into the
+  first charge. The level jumps when power is connected, so the first 5 minutes
+  aren't timed, and each speed is averaged over at least 5 minutes after that.
+  Later charges show an estimate straight away.
 - "Over 40 min left" while part of the range ahead has never been measured.
   Batteries slow down as they fill, so the real time is probably longer.
 - "About 40 min left" once past charges cover the whole range ahead.
@@ -52,10 +54,12 @@ Checked in the SDK 4.44 `emery` emulator: opens on plug-in, switches to
 charging speeds survive a restart. The worker did not start again by itself
 after an emulator restart until DockView was opened; a real watch may differ.
 
-Not checked, because it needs a real watch: how close the estimate is on a real
-charge, and the system pop-up. PebbleOS briefly shows its own
-"Charging" pop-up on plug-in, and the emulator's firmware doesn't include it. It
-may cover the clock for that moment. DockView logs `in_focus=0` when something covers it
+Checked on a real watch: installing opens the clock, and it turns with the watch.
+PebbleOS also shows its own "Charging" pop-up on plug-in, which covers the clock
+until you clear it by hand. The emulator's firmware doesn't include the pop-up.
+Not checked yet: how close the time until full is over a whole charge.
+
+DockView logs `in_focus=0` when something covers it
 and `in_focus=1` when it is visible again (`pebble logs`).
 
 ## Build

@@ -1,10 +1,20 @@
 #include "big_digits.h"
 
+#define RADIUS 4
+
+// Widths in a box 228 pixels wide, the long side of the screen.
+#define DESIGN_WIDTH 228
 #define DIGIT_WIDTH 45
 #define COLON_WIDTH 13
 #define GAP 7
 #define STROKE 13
-#define RADIUS 4
+
+typedef struct {
+  int16_t digit;
+  int16_t colon;
+  int16_t gap;
+  int16_t stroke;
+} Sizes;
 
 enum { TOP = 1, UPPER_RIGHT = 2, LOWER_RIGHT = 4, BOTTOM = 8, LOWER_LEFT = 16,
        UPPER_LEFT = 32, MIDDLE = 64 };
@@ -26,38 +36,47 @@ static void prv_bar(GContext *ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
   graphics_fill_rect(ctx, GRect(x, y, w, h), RADIUS, GCornersAll);
 }
 
-static void prv_digit(GContext *ctx, int digit, int16_t x, int16_t y, int16_t h) {
-  const int16_t right = x + DIGIT_WIDTH - STROKE;
-  const int16_t middle = y + (h - STROKE) / 2;
-  const int16_t bottom = y + h - STROKE;
-  const int16_t half = middle + STROKE - y;  // Halves overlap at the middle bar.
+static void prv_digit(GContext *ctx, int digit, int16_t x, int16_t y, int16_t h,
+                      const Sizes *sizes) {
+  const int16_t w = sizes->digit;
+  const int16_t stroke = sizes->stroke;
+  const int16_t right = x + w - stroke;
+  const int16_t middle = y + (h - stroke) / 2;
+  const int16_t bottom = y + h - stroke;
+  const int16_t half = middle + stroke - y;  // Halves overlap at the middle bar.
   const uint8_t on = SEGMENTS[digit];
-  if (digit == 1) prv_bar(ctx, x + (DIGIT_WIDTH - STROKE) / 2, y, STROKE, h);
-  if (on & TOP) prv_bar(ctx, x, y, DIGIT_WIDTH, STROKE);
-  if (on & MIDDLE) prv_bar(ctx, x, middle, DIGIT_WIDTH, STROKE);
-  if (on & BOTTOM) prv_bar(ctx, x, bottom, DIGIT_WIDTH, STROKE);
-  if (on & UPPER_LEFT) prv_bar(ctx, x, y, STROKE, half);
-  if (on & UPPER_RIGHT) prv_bar(ctx, right, y, STROKE, half);
-  if (on & LOWER_LEFT) prv_bar(ctx, x, middle, STROKE, y + h - middle);
-  if (on & LOWER_RIGHT) prv_bar(ctx, right, middle, STROKE, y + h - middle);
+  if (digit == 1) prv_bar(ctx, x + (w - stroke) / 2, y, stroke, h);
+  if (on & TOP) prv_bar(ctx, x, y, w, stroke);
+  if (on & MIDDLE) prv_bar(ctx, x, middle, w, stroke);
+  if (on & BOTTOM) prv_bar(ctx, x, bottom, w, stroke);
+  if (on & UPPER_LEFT) prv_bar(ctx, x, y, stroke, half);
+  if (on & UPPER_RIGHT) prv_bar(ctx, right, y, stroke, half);
+  if (on & LOWER_LEFT) prv_bar(ctx, x, middle, stroke, y + h - middle);
+  if (on & LOWER_RIGHT) prv_bar(ctx, right, middle, stroke, y + h - middle);
 }
 
 void big_digits_draw(GContext *ctx, const char *text, GRect box) {
-  int16_t width = -GAP;
+  const Sizes sizes = {
+    .digit = DIGIT_WIDTH * box.size.w / DESIGN_WIDTH,
+    .colon = COLON_WIDTH * box.size.w / DESIGN_WIDTH,
+    .gap = GAP * box.size.w / DESIGN_WIDTH,
+    .stroke = STROKE * box.size.w / DESIGN_WIDTH,
+  };
+  int16_t width = -sizes.gap;
   for (const char *c = text; *c; c++) {
-    width += (*c == ':' ? COLON_WIDTH : DIGIT_WIDTH) + GAP;
+    width += (*c == ':' ? sizes.colon : sizes.digit) + sizes.gap;
   }
   int16_t x = box.origin.x + (box.size.w - width) / 2;
   const int16_t y = box.origin.y;
   const int16_t h = box.size.h;
   for (const char *c = text; *c; c++) {
     if (*c == ':') {
-      prv_bar(ctx, x, y + h * 3 / 10 - COLON_WIDTH / 2, COLON_WIDTH, COLON_WIDTH);
-      prv_bar(ctx, x, y + h * 7 / 10 - COLON_WIDTH / 2, COLON_WIDTH, COLON_WIDTH);
-      x += COLON_WIDTH + GAP;
+      prv_bar(ctx, x, y + h * 3 / 10 - sizes.colon / 2, sizes.colon, sizes.colon);
+      prv_bar(ctx, x, y + h * 7 / 10 - sizes.colon / 2, sizes.colon, sizes.colon);
+      x += sizes.colon + sizes.gap;
     } else if (*c >= '0' && *c <= '9') {
-      prv_digit(ctx, *c - '0', x, y, h);
-      x += DIGIT_WIDTH + GAP;
+      prv_digit(ctx, *c - '0', x, y, h, &sizes);
+      x += sizes.digit + sizes.gap;
     }
   }
 }

@@ -11,7 +11,9 @@
 // writes the model to persistent storage and the clock reads it.
 
 #define CHARGE_MODEL_PERSIST_KEY 1
-#define CHARGE_MODEL_VERSION 1
+// Version 1 learned from the jump in level just after plug-in, so its speeds are
+// discarded.
+#define CHARGE_MODEL_VERSION 2
 #define CHARGE_MODEL_BUCKETS 10
 
 typedef struct {
@@ -19,7 +21,10 @@ typedef struct {
   uint8_t percent;    // Level at the last update while charging.
   uint8_t step;       // Size of the last rise, or 0 if none yet this charge.
   bool charging;
+  uint8_t timed_from; // Level when the stretch being timed began.
+  uint32_t start_time; // When this charge began.
   uint32_t rise_time; // When the last rise happened; valid if step > 0.
+  uint32_t timed_since; // When the stretch being timed began, or 0 if none is.
   // Tenths of a second per percent for 0-9%, 10-19%, ...; 0 if not measured.
   uint16_t speed[CHARGE_MODEL_BUCKETS];
 } ChargeModel;
