@@ -39,6 +39,20 @@ jobs:
         run: |
           source .venv/bin/activate
           export PATH="$HOME/.local/share/pebble-sdk/SDKs/current/toolchain/bin:$PATH"
+          mkdir -p /tmp/dock-libs
+          (
+            cd /tmp/dock-libs
+            for pkg in libsdl2-2.0-0=2.30.0+dfsg-1build3; do
+              apt-get download "$pkg"
+              deb=$(find . -maxdepth 1 -name '*.deb' -print -quit)
+              hash=$(apt-cache show "$pkg" | awk '/^SHA256:/ {print $2; exit}')
+              echo "$hash  $deb" | sha256sum -c -
+              dpkg-deb -x "$deb" .
+              rm "$deb"
+            done
+          )
+          export LD_LIBRARY_PATH="/tmp/dock-libs/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+          ldd "$(command -v qemu-pebble)" | grep "not found" || true
           qemu-pebble --version
           cp src/c/dockview.c /tmp/source.c
           for layout in upright round sideways; do
