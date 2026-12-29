@@ -36,7 +36,11 @@ static void update_model(BatteryChargeState state) {
   if (!charge_model_update(&s_model, state.charge_percent, state.is_charging, now)) {
     return;
   }
-  persist_write_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model));
+  if (persist_write_data(CHARGE_MODEL_PERSIST_KEY, &s_model, sizeof(s_model)) !=
+      (int)sizeof(s_model)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "worker: failed to save charge model");
+    return;
+  }
   // Tell the clock, if it is open, to read the model again.
   AppWorkerMessage message = { 0 };
   app_worker_send_message(MessageModelChanged, &message);

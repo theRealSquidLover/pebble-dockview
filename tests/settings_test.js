@@ -2,15 +2,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Run with the companion script between the mock setup and test function call.
-var handlers = {}, sent = [], timers = {}, html;
+var handlers = {}, sent = [], timers = {}, activeTimers = {}, nextTimer = 1, html;
 var localStorage = { getItem: function () { return null; }, setItem: function () {} };
 var Pebble = {
   addEventListener: function (name, fn) { handlers[name] = fn; },
   openURL: function (url) { html = decodeURIComponent(url); },
   sendAppMessage: function (msg, ok, fail) { sent.push({msg: msg, fail: fail}); }
 };
-function setTimeout(fn, ms) { timers[ms] = fn; return ms; }
-function clearTimeout(id) { delete timers[id]; }
+function setTimeout(fn, ms) {
+  var id = nextTimer++;
+  activeTimers[id] = { ms: ms, fn: fn };
+  timers[ms] = fn;
+  return id;
+}
+function clearTimeout(id) {
+  if (activeTimers[id]) {
+    var ms = activeTimers[id].ms;
+    if (timers[ms] === activeTimers[id].fn) delete timers[ms];
+    delete activeTimers[id];
+  }
+}
 function check(value) { if (!value) throw new Error('Settings test failed'); }
 function testSettings() {
   handlers.showConfiguration();
@@ -84,5 +95,12 @@ function testSettings() {
   handlers.showConfiguration();
   timers[1500]();
   check(html.indexOf('Last save unconfirmed') < 0);
+  // Overlapping showConfiguration calls cancel the earlier timeout cleanly.
+  html = null;
+  handlers.showConfiguration();
+  handlers.showConfiguration();
+  check(Object.keys(activeTimers).length === 1);
+  timers[1500]();
+  check(html.indexOf('cached values') >= 0 && Object.keys(activeTimers).length === 0);
   return 'settings ok';
 }
