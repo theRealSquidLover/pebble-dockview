@@ -19,11 +19,16 @@ static void prv_send_settings(bool reset_done) {
   if (app_message_outbox_begin(&message) != APP_MSG_OK) {
     return;  // The phone asks again the next time the clock opens.
   }
-  dict_write_int32(message, MESSAGE_KEY_Font, settings_font());
-  dict_write_int32(message, MESSAGE_KEY_ReturnMinutes, settings_return_minutes());
-  dict_write_int32(message, MESSAGE_KEY_WorkerRunning, app_worker_is_running());
-  dict_write_int32(message, MESSAGE_KEY_LightMode, settings_light_mode());
-  if (reset_done) dict_write_int32(message, MESSAGE_KEY_ResetHistory, 1);
+  const bool ok =
+      dict_write_int32(message, MESSAGE_KEY_Font, settings_font()) == DICT_OK &&
+      dict_write_int32(message, MESSAGE_KEY_ReturnMinutes, settings_return_minutes()) == DICT_OK &&
+      dict_write_int32(message, MESSAGE_KEY_WorkerRunning, app_worker_is_running()) == DICT_OK &&
+      dict_write_int32(message, MESSAGE_KEY_LightMode, settings_light_mode()) == DICT_OK &&
+      (!reset_done || dict_write_int32(message, MESSAGE_KEY_ResetHistory, 1) == DICT_OK);
+  if (!ok) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "app: settings outbox full");
+    return;
+  }
   app_message_outbox_send();
 }
 
@@ -41,8 +46,12 @@ static void prv_received(DictionaryIterator *message, void *context) {
   const int light = prv_int(message, MESSAGE_KEY_LightMode);
   if (font >= 0 || minutes >= 0 || light >= 0) s_handler(font, minutes, light);
   if (prv_int(message, MESSAGE_KEY_ResetHistory) == 1) {
-    AppWorkerMessage request = { 0 };
-    app_worker_send_message(MessageResetHistory, &request);
+    if (app_worker_is_running()) {
+      AppWorkerMessage request = { 0 };
+      app_worker_send_message(MessageResetHistory, &request);
+    } else {
+      prv_send_settings(false);
+    }
   } else {
     prv_send_settings(false);
   }
@@ -51,5 +60,5 @@ static void prv_received(DictionaryIterator *message, void *context) {
 void phone_init(PhoneSettingsHandler handler) {
   s_handler = handler;
   app_message_register_inbox_received(prv_received);
-  app_message_open(64, 64);
+  app_message_open(128, 128);
 }

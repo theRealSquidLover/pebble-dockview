@@ -154,7 +154,8 @@ pebble emu-battery --emulator emery --percent 60 --charging
 
 `tools/setup.sh` installs exact versions checked against SHA-256 hashes. It
 replaces `.venv`, and can be run again if it fails partway. To
-change the pinned Python packages, edit `tools/*.in` and run, for each file:
+change the pinned Python packages, edit `tools/*.in` (`requirements.in`,
+`sdk-requirements.in`, or `build-constraints.in`) and run, for each file:
 
 ```sh
 uv pip compile tools/requirements.in -o tools/requirements.txt \

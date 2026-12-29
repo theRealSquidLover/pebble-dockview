@@ -10,7 +10,7 @@
 # Changed for DockView in 2026: also compiles common/, bundles one plain
 # JavaScript file, and adds the licence texts to the .pbw.
 #
-import os.path
+import os
 import zipfile
 
 # The fonts and SDK code inside the .pbw must be passed on with their licences.
@@ -42,11 +42,25 @@ def configure(ctx):
 
 def add_licences(ctx):
     bundle = ctx.bldnode.find_node(ctx.env.BUNDLE_NAME).abspath()
-    with zipfile.ZipFile(bundle, 'a', zipfile.ZIP_DEFLATED) as pbw:
-        present = pbw.namelist()  # The bundle is kept if nothing changed.
-        for name in LICENCE_FILES:
-            if name not in present:
-                pbw.write(ctx.path.find_node(name).abspath(), name)
+    wanted = {name: ctx.path.find_node(name).read('rb') for name in LICENCE_FILES}
+    with zipfile.ZipFile(bundle, 'r') as pbw:
+        present = {name: pbw.read(name) for name in LICENCE_FILES if name in pbw.namelist()}
+        if present == wanted:
+            return
+        stale = any(name in present for name in LICENCE_FILES)
+    if not stale:
+        with zipfile.ZipFile(bundle, 'a', zipfile.ZIP_DEFLATED) as pbw:
+            for name, data in wanted.items():
+                pbw.writestr(name, data)
+        return
+    tmp = bundle + '.tmp'
+    with zipfile.ZipFile(bundle, 'r') as src, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            if info.filename not in wanted:
+                dst.writestr(info, src.read(info.filename))
+        for name, data in wanted.items():
+            dst.writestr(name, data)
+    os.replace(tmp, bundle)
 
 
 def build(ctx):

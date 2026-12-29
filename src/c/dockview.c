@@ -25,6 +25,7 @@ static bool s_auto_launched;
 static bool s_worker_missing;
 static bool s_install_pending;
 static AppTimer *s_worker_check;
+static AppTimer *s_saved_timer;
 static time_t s_saved_until;
 static ChargeModel s_model;
 static Orientation s_orientation;
@@ -266,6 +267,7 @@ static void focus_handler(bool in_focus) {
 }
 
 static void refresh_after_save(void *context) {
+  s_saved_timer = NULL;
   s_saved_until = 0;
   if (s_canvas) layer_mark_dirty(s_canvas);
 }
@@ -281,7 +283,8 @@ static void phone_settings_handler(int font, int return_minutes, int light_mode)
       (font < 0 || font == (int)settings_font()) &&
       (return_minutes < 0 || return_minutes == settings_return_minutes())) {
     s_saved_until = time(NULL) + 3;
-    app_timer_register(3000, refresh_after_save, NULL);
+    if (s_saved_timer) app_timer_cancel(s_saved_timer);
+    s_saved_timer = app_timer_register(3000, refresh_after_save, NULL);
   }
   s_font = settings_font();
   if (s_canvas) layer_mark_dirty(s_canvas);
@@ -349,6 +352,9 @@ int main(void) {
 
   if (s_worker_check) {
     app_timer_cancel(s_worker_check);
+  }
+  if (s_saved_timer) {
+    app_timer_cancel(s_saved_timer);
   }
   orientation_unsubscribe();
   app_worker_message_unsubscribe();

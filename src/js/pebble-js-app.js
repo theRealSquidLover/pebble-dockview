@@ -13,6 +13,7 @@ var settings = { Font: 0, ReturnMinutes: 2, LightMode: 0 };
 var openWhenAnswered = null;
 var displayed = null;
 var pending = null;
+var configTimer;
 var verificationTimer;
 
 try {
@@ -30,7 +31,11 @@ function remember(changes) {
       settings[key] = changes[key];
     }
   });
-  localStorage.setItem('settings', JSON.stringify(settings));
+  try {
+    localStorage.setItem('settings', JSON.stringify(settings));
+  } catch (e) {
+    // Storage may be unavailable in restricted webviews.
+  }
 }
 
 // Each font's name drawn in that font, 140 units tall, so that the page needs no
@@ -201,13 +206,13 @@ Pebble.addEventListener('appmessage', function (event) {
 });
 
 Pebble.addEventListener('showConfiguration', function () {
-  var timer;
+  clearTimeout(configTimer);
   openWhenAnswered = function (status) {
-    clearTimeout(timer);
+    clearTimeout(configTimer);
     openWhenAnswered = null;
     showPage(status);
   };
-  timer = setTimeout(function () {
+  configTimer = setTimeout(function () {
     openWhenAnswered('Watch unavailable. Showing cached values. Only changes will be sent.');
   }, 1500);
   askWatch();
