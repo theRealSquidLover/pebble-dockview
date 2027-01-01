@@ -140,6 +140,29 @@ both watches. PR artifacts are test builds. Artifacts expire after 15 days.
 Use **Run workflow** on main to generate another copy. The job summary also
 lists the SHA-256 checksum.
 
+## Appstore release checklist
+
+The [Pebble Appstore submission rules](https://developer.repebble.com/guides/appstore-publishing/preparing-a-submission/)
+require a previously unused version for every release and the same UUID
+for all updates to DockView. Each version component must be a number from
+0 to 255.
+
+DockView follows these steps for every PR that changes the shipped app,
+even a single icon or a small bug fix. Documentation-only PRs are exempt.
+
+1. Bump the top-level `version` in [package.json](package.json). Use
+   `major.minor.patch` and increment at least the patch for small changes
+   (for example, `0.2.3` to `0.2.4`). Keep `pebble.uuid` unchanged.
+2. Record the change under the matching version in [CHANGELOG.md](CHANGELOG.md).
+   Recheck the version against `main` before merging in case another PR used it.
+3. Before uploading, confirm the version is unused in the Pebble Developer
+   Dashboard. If already taken, bump it again and update the changelog.
+4. Use the verified PBW from the successful **main** build for that commit,
+   or run `pebble clean`, `pebble build` and `python3 tools/verify_pbw.py`
+   in the [build environment](#build). Check that `versionLabel` in the
+   PBW’s `appinfo.json` matches the intended version. Renaming a PBW leaves
+   its embedded version unchanged.
+
 ## Build
 
 On x86-64 Linux (glibc 2.38+) with [uv](https://docs.astral.sh/uv/) 0.13.17 and Python 3.13.18 already installed:
