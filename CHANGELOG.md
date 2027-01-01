@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4 — 2027-01-01
 - Packaged the 25×25 charging dock icon as a native Pebble bitmap so the launcher can draw it without decoding a PNG.
 
 ## 0.2.3 — 2026-12-29
