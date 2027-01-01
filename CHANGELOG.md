@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Packaged the 25×25 charging dock icon as a native Pebble bitmap so the launcher can draw it without decoding a PNG.
+
 ## 0.2.3 — 2026-12-29
 - Increased the AppMessage outbox/inbox buffers to 128 bytes and added write error checks in watch-to-phone settings sync.
 - Synced non-reset settings back to the phone when a history reset is requested while the background worker is stopped.
