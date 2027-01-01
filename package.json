@@ -24,7 +24,9 @@
       "media": [
         {
           "menuIcon": true,
-          "type": "png",
+          "type": "bitmap",
+          "storageFormat": "pbi",
+          "memoryFormat": "1BitPalette",
           "name": "IMAGE_MENU_ICON",
           "file": "images/dockview.png"
         },
